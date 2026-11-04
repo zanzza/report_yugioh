@@ -24,6 +24,9 @@ expo-env.d.ts
 # vérification locale du bundle (npx expo export)
 .tmp-export*/
 
+# APK produit par `npm run build:apk`
+dist-apk/
+
 # debug
 npm-debug.*
 yarn-debug.*

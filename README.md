@@ -31,7 +31,20 @@ intégré à Node, via l'adaptateur `tests/sqlite-adapter.ts`. C'est possible pa
 `src/db/**` n'importe d'expo-sqlite que des **types** — donc le schéma est validé
 sans téléphone.
 
-## Produire l'APK
+## Produire l'APK en local (sans compte Expo)
+
+```powershell
+npm run build:apk              # arm64 uniquement (tous les téléphones récents) → rapide
+npm run build:apk -- -AllAbis  # toutes les architectures
+```
+
+Résultat : `dist-apk/report_yugioh.apk`, à copier sur le téléphone et installer. Prérequis :
+Android Studio (SDK) et un JDK ; le script détecte le SDK même si `ANDROID_HOME` est
+faux, génère le dossier `android/` au besoin et alloue assez de mémoire à Gradle.
+Le premier build télécharge Gradle et le NDK (~7 min), les suivants prennent ~1 min.
+L'APK est signé avec la clé de debug : suffisant pour un usage personnel, pas pour le Play Store.
+
+## Produire l'APK avec EAS (cloud)
 
 Expo Go a besoin du serveur Metro (donc du PC) pour charger le bundle : **il faut
 avoir buildé l'APK avant un vrai tournoi**, sinon l'app est inutilisable sur place.
