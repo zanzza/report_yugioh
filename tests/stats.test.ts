@@ -13,6 +13,7 @@ import {
   matchWinRate,
   sortGroupsByRate,
   sortGroupsByVolume,
+  tiltStats,
   topMatchups,
 } from '@/logic/stats';
 import { gamesOf, tallyOf } from '@/logic/match';
@@ -276,5 +277,64 @@ describe("test d'ancrage — le YCS du plan", () => {
     expect(stats.dice.rollsWithDie).toBe(7);
     expect(stats.dice.whenDieWon.tally).toEqual({ wins: 3, losses: 1, draws: 0, played: 4 });
     expect(stats.dice.whenDieLost.tally).toEqual({ wins: 1, losses: 1, draws: 1, played: 3 });
+  });
+});
+
+describe('applyFilter — exclusion de types', () => {
+  it('écarte les locales pour une vue « sans locales »', () => {
+    const filtered = applyFilter([ycsLyon, localeJanvier], { excludeEventTypes: ['LOCALS'] });
+
+    expect(filtered.map((i) => i.event.type)).toEqual(['YCS']);
+  });
+
+  it('donne la priorité à l’exclusion sur la sélection', () => {
+    const filtered = applyFilter([ycsLyon, localeJanvier], {
+      eventTypes: ['YCS', 'LOCALS'],
+      excludeEventTypes: ['LOCALS'],
+    });
+
+    expect(filtered).toHaveLength(1);
+  });
+
+  it('sépare bien les stats avec et sans locales', () => {
+    const all = computeGlobalStats([ycsLyon, localeJanvier]);
+    const without = computeGlobalStats([ycsLyon, localeJanvier], {
+      filter: { excludeEventTypes: ['LOCALS'] },
+    });
+
+    expect(all.roundsCounted).toBe(11);
+    expect(without.roundsCounted).toBe(8);
+    expect(without.tally).toEqual({ wins: 5, losses: 2, draws: 1, played: 8 });
+  });
+});
+
+describe('tiltStats', () => {
+  const tilt = (n: number, reason: string | null, wins = 0, losses = 2) => ({
+    ...r(n, true, wins, losses),
+    lostToTilt: true,
+    tiltReason: reason,
+  });
+
+  it('compte les défaites au tilt contre toutes les défaites', () => {
+    const stats = tiltStats([tilt(1, 'fatigue'), r(2, true, 0, 2), r(3, true, 2, 0)]);
+
+    expect(stats.lossesToTilt).toBe(1);
+    expect(stats.losses).toBe(2);
+    expect(stats.share.value).toBe(0.5);
+  });
+
+  it('regroupe les raisons sans tenir compte de la casse ni des accents', () => {
+    const stats = tiltStats([tilt(1, 'Fatigué'), tilt(2, 'fatigue'), tilt(3, 'faim'), tilt(4, null)]);
+
+    expect(stats.lossesToTilt).toBe(4);
+    expect(stats.reasons.map((x) => x.count)).toEqual([2, 1]);
+  });
+
+  it('ignore un tilt posé sur autre chose qu’une défaite', () => {
+    const stats = tiltStats([tilt(1, 'erreur', 2, 0), tilt(2, 'erreur', 1, 1)]);
+
+    expect(stats.lossesToTilt).toBe(0);
+    expect(stats.losses).toBe(0);
+    expect(stats.share.value).toBeNull();
   });
 });

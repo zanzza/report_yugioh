@@ -1,5 +1,6 @@
 import { isEventType } from '@/logic/constants';
 import { cleanDeckName } from '@/logic/decks';
+import { matchOutcome } from '@/logic/match';
 import type { EventDraft, Round, RoundDraft, TournamentEvent } from '@/logic/types';
 
 /**
@@ -19,6 +20,7 @@ export interface EventRow {
   final_result: string | null;
   final_standing: number | null;
   my_deck: string | null;
+  deck_list_url: string | null;
   paid_event: number;
   paid_accommodation: number;
   paid_transport: number;
@@ -35,6 +37,8 @@ export interface RoundRow {
   opp_wins: number;
   opponent_deck: string | null;
   comment: string | null;
+  lost_to_tilt: number;
+  tilt_reason: string | null;
 }
 
 const toBool = (value: number | null): boolean => value === 1;
@@ -52,6 +56,7 @@ export function rowToEvent(row: EventRow): TournamentEvent {
     finalResult: row.final_result,
     finalStanding: row.final_standing,
     myDeck: row.my_deck,
+    deckListUrl: row.deck_list_url,
     paidEvent: toBool(row.paid_event),
     paidAccommodation: toBool(row.paid_accommodation),
     paidTransport: toBool(row.paid_transport),
@@ -70,6 +75,8 @@ export function rowToRound(row: RoundRow): Round {
     oppWins: row.opp_wins,
     opponentDeck: row.opponent_deck,
     comment: row.comment,
+    lostToTilt: toBool(row.lost_to_tilt),
+    tiltReason: row.tilt_reason,
   };
 }
 
@@ -91,6 +98,7 @@ export function eventToParams(draft: EventDraft) {
     // Les noms de decks sont normalisés à l'écriture (espaces doubles retirés)
     // pour limiter la fragmentation des groupes de stats.
     $my_deck: cleanDeckName(draft.myDeck),
+    $deck_list_url: trimOrNull(draft.deckListUrl),
     $paid_event: fromBool(draft.paidEvent),
     $paid_accommodation: fromBool(draft.paidAccommodation),
     $paid_transport: fromBool(draft.paidTransport),
@@ -105,6 +113,10 @@ export function eventToParams(draft: EventDraft) {
  * échouer la requête.
  */
 export function roundToParams(draft: RoundDraft) {
+  // Le tilt n'explique qu'une défaite : un score modifié après coup ne doit pas
+  // laisser un tilt orphelin qui fausserait les stats.
+  const tilt = draft.lostToTilt && matchOutcome(draft) === 'LOSS';
+
   return {
     $round_number: draft.roundNumber,
     $dice_won: draft.diceWon === null ? null : fromBool(draft.diceWon),
@@ -112,6 +124,8 @@ export function roundToParams(draft: RoundDraft) {
     $opp_wins: draft.oppWins,
     $opponent_deck: cleanDeckName(draft.opponentDeck),
     $comment: trimOrNull(draft.comment),
+    $lost_to_tilt: fromBool(tilt),
+    $tilt_reason: tilt ? trimOrNull(draft.tiltReason) : null,
   };
 }
 
@@ -130,5 +144,7 @@ export function roundToDraft(round: Round): RoundDraft {
     oppWins: round.oppWins,
     opponentDeck: round.opponentDeck,
     comment: round.comment,
+    lostToTilt: round.lostToTilt,
+    tiltReason: round.tiltReason,
   };
 }

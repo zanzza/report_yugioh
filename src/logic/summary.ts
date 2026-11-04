@@ -9,6 +9,7 @@ import {
   formatRecord,
   formatScore,
   formatDice,
+  pluralFr,
 } from './format';
 import { isBye, isCounted, matchOutcome } from './match';
 import { computeEventStats, sortGroupsByVolume, type EventStats } from './stats';
@@ -35,21 +36,20 @@ export interface SummaryOptions {
 const DEFAULTS: Required<SummaryOptions> = {
   includeRounds: true,
   includeComments: true,
-  includeMatchups: true,
-  includeExpenses: true,
+  // Ni les matchups ni les frais n'ont leur place dans le résumé par défaut : le
+  // bilan se partage tel quel (Discord, WhatsApp). Les options restent pour qui
+  // les réclame.
+  includeMatchups: false,
+  includeExpenses: false,
   includeNotes: true,
   compact: false,
 };
 
-function plural(count: number, singular: string, pluralForm: string): string {
-  return count === 1 ? singular : pluralForm;
-}
-
 /** `5-2-1 en 8 rondes (dont 1 bye)`. */
 function recordPhrase(tally: Tally, roundsCounted: number, byes: number): string {
-  const base = `${formatRecord(tally)} en ${roundsCounted} ${plural(roundsCounted, 'ronde', 'rondes')}`;
+  const base = `${formatRecord(tally)} en ${roundsCounted} ${pluralFr(roundsCounted, 'ronde', 'rondes')}`;
   if (byes === 0) return base;
-  return `${base} (dont ${byes} ${plural(byes, 'bye', 'byes')})`;
+  return `${base} (dont ${byes} ${pluralFr(byes, 'bye', 'byes')})`;
 }
 
 function roundLine(round: Round, includeComments: boolean): string {
@@ -69,6 +69,11 @@ function roundLine(round: Round, includeComments: boolean): string {
 
   let line = `${prefix} ${parts.join(' ')}`;
 
+  if (round.lostToTilt && matchOutcome(round) === 'LOSS') {
+    const why = round.tiltReason?.trim();
+    line += why ? ` · tilt : ${why}` : ' · tilt';
+  }
+
   const comment = round.comment?.trim();
   if (includeComments && comment) line += ` · « ${comment} »`;
 
@@ -82,7 +87,7 @@ function headerLines(input: EventWithRounds): string[] {
   const typePart = `Type : ${eventTypeLabel(event.type)}`;
   lines.push(
     event.playerCount !== null
-      ? `${typePart} · ${event.playerCount} ${plural(event.playerCount, 'joueur', 'joueurs')}`
+      ? `${typePart} · ${event.playerCount} ${pluralFr(event.playerCount, 'joueur', 'joueurs')}`
       : typePart
   );
 
@@ -106,6 +111,13 @@ function balanceLines(stats: EventStats): string[] {
 
   if (stats.longestWinStreak >= 2) {
     lines.push(`Meilleure série : ${stats.longestWinStreak} victoires d'affilée`);
+  }
+
+  const { tilt } = stats;
+  if (tilt.lossesToTilt > 0) {
+    lines.push(
+      `Tilt : ${tilt.lossesToTilt} ${pluralFr(tilt.lossesToTilt, 'défaite', 'défaites')} sur ${tilt.losses}`
+    );
   }
   return lines;
 }
@@ -170,7 +182,7 @@ function compactLines(input: EventWithRounds, stats: EventStats): string[] {
 
   const head = [`${event.name} (${formatDateShortFr(event.date)})`];
   if (event.playerCount !== null) {
-    head.push(`${event.playerCount} ${plural(event.playerCount, 'joueur', 'joueurs')}`);
+    head.push(`${event.playerCount} ${pluralFr(event.playerCount, 'joueur', 'joueurs')}`);
   }
   const deck = event.myDeck?.trim();
   if (deck) head.push(deck);

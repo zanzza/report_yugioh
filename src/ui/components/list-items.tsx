@@ -80,6 +80,7 @@ export function RoundListItem({
   const details = [
     round.opponentDeck ?? (bye ? 'bye' : 'deck non noté'),
     bye ? null : formatDice(round.diceWon),
+    round.lostToTilt && outcome === 'LOSS' ? 'tilt' : null,
   ].filter((part): part is string => part !== null);
 
   return (

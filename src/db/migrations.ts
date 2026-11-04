@@ -54,6 +54,19 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    // Lien vers la liste jouée (events) et défaite due au tilt (rondes).
+    // `ADD COLUMN ... NOT NULL` exige un DEFAULT : les rondes existantes
+    // deviennent « pas de tilt ».
+    to: 2,
+    up: `
+      ALTER TABLE events ADD COLUMN deck_list_url TEXT;
+
+      ALTER TABLE rounds ADD COLUMN lost_to_tilt INTEGER NOT NULL DEFAULT 0
+        CHECK (lost_to_tilt IN (0, 1));
+      ALTER TABLE rounds ADD COLUMN tilt_reason TEXT;
+    `,
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].to;

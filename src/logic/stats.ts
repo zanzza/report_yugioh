@@ -12,6 +12,7 @@ import {
   isBye,
   isCounted,
   longestWinStreak,
+  matchOutcome,
   tallyOf,
 } from './match';
 import type {
@@ -96,6 +97,54 @@ export function diceStats(rounds: readonly Round[]): DiceStats {
     whenDieLost: conditionalStats(lost),
     noDie: tallyOf(none),
   };
+}
+
+export interface TiltReason {
+  label: string;
+  count: number;
+}
+
+export interface TiltStats {
+  /** Défaites attribuées au tilt. */
+  lossesToTilt: number;
+  /** Toutes les défaites (la base de comparaison). */
+  losses: number;
+  /** Part des défaites dues au tilt. `null` sans aucune défaite. */
+  share: Rate;
+  /** Les « pourquoi » saisis, du plus fréquent au plus rare. */
+  reasons: TiltReason[];
+}
+
+/**
+ * Défaites dues au tilt. Une nulle compte comme une défaite pour le taux de
+ * victoire, mais n'est **pas** une « défaite » ici : le tilt ne se saisit que
+ * sur un `LOSS`, donc le dénominateur est le nombre de vraies défaites.
+ */
+export function tiltStats(rounds: readonly Round[]): TiltStats {
+  let losses = 0;
+  let lossesToTilt = 0;
+  const reasons = new Map<string, string[]>();
+
+  for (const round of rounds) {
+    if (matchOutcome(round) !== 'LOSS') continue;
+    losses++;
+    if (!round.lostToTilt) continue;
+    lossesToTilt++;
+
+    const key = normalizeDeckKey(round.tiltReason);
+    if (key === UNKNOWN_KEY) continue;
+    const raws = reasons.get(key) ?? [];
+    raws.push(round.tiltReason ?? '');
+    reasons.set(key, raws);
+  }
+
+  const list: TiltReason[] = [...reasons.entries()].map(([key, raws]) => ({
+    label: displayNameFor(raws) ?? key,
+    count: raws.length,
+  }));
+  list.sort((a, b) => b.count - a.count || compareLabels(a.label, b.label));
+
+  return { lossesToTilt, losses, share: rate(lossesToTilt, losses), reasons: list };
 }
 
 export interface GroupStat {
@@ -256,6 +305,7 @@ export interface EventStats {
   gameWinRate: Rate;
   longestWinStreak: number;
   dice: DiceStats;
+  tilt: TiltStats;
   byOpponentDeck: GroupStat[];
 }
 
@@ -277,12 +327,15 @@ export function computeEventStats(input: EventWithRounds): EventStats {
     gameWinRate: gameWinRate(games),
     longestWinStreak: longestWinStreak(rounds),
     dice: diceStats(rounds),
+    tilt: tiltStats(rounds),
     byOpponentDeck: groupByOpponentDeck([input]),
   };
 }
 
 export interface StatsFilter {
   eventTypes?: readonly EventType[];
+  /** Types écartés. Prioritaire sur `eventTypes` : « sans les locales ». */
+  excludeEventTypes?: readonly EventType[];
   /** Noms de decks joués ; comparés sur la clé normalisée. */
   myDecks?: readonly string[];
   /** Bornes ISO `YYYY-MM-DD`, **incluses**. */
@@ -301,11 +354,13 @@ export function applyFilter(
   if (!filter) return [...inputs];
 
   const types = filter.eventTypes?.length ? new Set(filter.eventTypes) : null;
+  const excluded = filter.excludeEventTypes?.length ? new Set(filter.excludeEventTypes) : null;
   const decks = filter.myDecks?.length
     ? new Set(filter.myDecks.map((d) => normalizeDeckKey(d)))
     : null;
 
   return inputs.filter(({ event }) => {
+    if (excluded && excluded.has(event.type)) return false;
     if (types && !types.has(event.type)) return false;
     if (decks && !decks.has(normalizeDeckKey(event.myDeck))) return false;
     if (filter.from !== undefined && event.date < filter.from) return false;
@@ -340,6 +395,7 @@ export interface GlobalStats {
   matchWinRate: Rate;
   gameWinRate: Rate;
   dice: DiceStats;
+  tilt: TiltStats;
   byMyDeck: GroupStat[];
   byEventType: GroupStat[];
   byOpponentDeck: GroupStat[];
@@ -401,6 +457,7 @@ export function computeGlobalStats(
     matchWinRate: matchWinRate(tally),
     gameWinRate: gameWinRate(games),
     dice: diceStats(allRounds),
+    tilt: tiltStats(allRounds),
     byMyDeck: groupByMyDeck(scoped),
     byEventType: groupByEventType(scoped),
     byOpponentDeck: groupByOpponentDeck(scoped),

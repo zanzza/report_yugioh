@@ -34,13 +34,6 @@ describe('generateEventSummary — texte de référence', () => {
       'R6 — N 1-1 vs Ryzeal (dé perdu) · « time out pendant la game 3 »',
       'R7 — D 0-2 vs Tenpai Dragon (dé perdu) · « Bystial + Droll, aucune chance »',
       'R8 — V 2-1 vs White Forest (dé gagné)',
-      '',
-      'MATCHUPS',
-      'Ryzeal 1-0-1 · Tenpai Dragon 1-1 · Maliss 1-0 · White Forest 1-0 · Snake-Eye Fiendsmith 0-1',
-      '',
-      'FRAIS',
-      'Événement payé · Hébergement payé · Transport payé',
-      'Transport : SNCF TGV 8412',
     ];
 
     expect(generateEventSummaryLines(ycsLyon)).toEqual(expected);
@@ -65,10 +58,13 @@ describe('generateEventSummary — mode compact', () => {
 
 describe('generateEventSummary — sections omises', () => {
   it('n’affiche jamais « null » quand les champs optionnels sont vides', () => {
-    const text = generateEventSummary({
-      event: makeEvent({ name: 'Locale', type: 'LOCALS', date: '2026-02-07' }),
-      rounds: [r(1, true, 2, 0, 'Ryzeal')],
-    });
+    const text = generateEventSummary(
+      {
+        event: makeEvent({ name: 'Locale', type: 'LOCALS', date: '2026-02-07' }),
+        rounds: [r(1, true, 2, 0, 'Ryzeal')],
+      },
+      { includeExpenses: true }
+    );
 
     expect(text).not.toContain('null');
     expect(text).not.toContain('undefined');
@@ -88,17 +84,44 @@ describe('generateEventSummary — sections omises', () => {
     expect(lines.some((line, i) => line === '' && lines[i + 1] === '')).toBe(false);
   });
 
-  it('respecte les options de contenu', () => {
-    const text = generateEventSummary(ycsLyon, {
-      includeRounds: false,
-      includeMatchups: false,
-      includeExpenses: false,
-    });
+  it('n’inclut ni matchups ni frais par défaut', () => {
+    const text = generateEventSummary(ycsLyon);
 
-    expect(text).not.toContain('RONDES');
     expect(text).not.toContain('MATCHUPS');
     expect(text).not.toContain('FRAIS');
+  });
+
+  it('respecte les options de contenu', () => {
+    const text = generateEventSummary(ycsLyon, { includeRounds: false });
+
+    expect(text).not.toContain('RONDES');
     expect(text).toContain('BILAN');
+  });
+
+  it('réintroduit matchups et frais sur demande', () => {
+    const text = generateEventSummary(ycsLyon, { includeMatchups: true, includeExpenses: true });
+
+    expect(text).toContain(
+      'Ryzeal 1-0-1 · Tenpai Dragon 1-1 · Maliss 1-0 · White Forest 1-0 · Snake-Eye Fiendsmith 0-1'
+    );
+    expect(text).toContain('Événement payé · Hébergement payé · Transport payé');
+  });
+
+  it('signale les défaites dues au tilt, avec leur raison', () => {
+    const tilted = {
+      ...ycsLyon,
+      rounds: ycsLyon.rounds.map((round) =>
+        round.roundNumber === 5
+          ? { ...round, lostToTilt: true, tiltReason: 'jeu précipité après le time' }
+          : round
+      ),
+    };
+    const text = generateEventSummary(tilted);
+
+    expect(text).toContain('Tilt : 1 défaite sur 2');
+    expect(text).toContain(
+      'R5 — D 1-2 vs Snake-Eye Fiendsmith (dé gagné) · tilt : jeu précipité après le time · « miroir, side raté »'
+    );
   });
 
   it('masque les commentaires sur demande', () => {
@@ -128,9 +151,6 @@ describe('generateEventSummary — cas dégénérés', () => {
       'Type : YCS',
       '',
       'Aucune ronde saisie.',
-      '',
-      'FRAIS',
-      'Événement non payé · Hébergement non payé · Transport non payé',
     ]);
   });
 

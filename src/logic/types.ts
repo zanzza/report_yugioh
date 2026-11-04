@@ -12,8 +12,9 @@ export type EventType = 'YCS' | 'WCQ' | 'OTS' | 'REGIONAL' | 'LOCALS' | 'OTHER';
 export type MatchOutcome = 'WIN' | 'LOSS' | 'DRAW' | 'UNPLAYED';
 
 /**
- * Une ronde. Strictement quatre informations saisies : le lancer de dé, le
- * score, le deck adverse et un commentaire.
+ * Une ronde. Six informations saisies : le lancer de dé, le score, le deck
+ * adverse, un commentaire, et — pour une défaite — si elle vient du tilt et
+ * pourquoi.
  */
 export interface Round {
   id: number;
@@ -28,6 +29,13 @@ export interface Round {
   oppWins: number;
   opponentDeck: string | null;
   comment: string | null;
+  /**
+   * Défaite attribuée au tilt. Seule une **défaite** peut en porter : le
+   * mapper force `false` pour tout autre résultat.
+   */
+  lostToTilt: boolean;
+  /** Le « pourquoi » du tilt. `null` si pas de tilt ou pas d'explication. */
+  tiltReason: string | null;
 }
 
 export interface TournamentEvent {
@@ -43,6 +51,8 @@ export interface TournamentEvent {
   finalStanding: number | null;
   /** Le deck que je jouais sur cet event. */
   myDeck: string | null;
+  /** Lien vers la liste jouée (decklist en ligne). `http(s)://` uniquement. */
+  deckListUrl: string | null;
   paidEvent: boolean;
   paidAccommodation: boolean;
   paidTransport: boolean;
@@ -89,6 +99,7 @@ export interface EventDraft {
   finalResult: string | null;
   finalStanding: number | null;
   myDeck: string | null;
+  deckListUrl: string | null;
   paidEvent: boolean;
   paidAccommodation: boolean;
   paidTransport: boolean;
@@ -104,4 +115,6 @@ export interface RoundDraft {
   oppWins: number;
   opponentDeck: string | null;
   comment: string | null;
+  lostToTilt: boolean;
+  tiltReason: string | null;
 }

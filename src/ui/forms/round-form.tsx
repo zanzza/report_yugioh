@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { useDeckSuggestions } from '@/hooks/use-data';
 import { normalizeDeckKey } from '@/logic/decks';
+import { matchOutcome } from '@/logic/match';
 import type { RoundDraft } from '@/logic/types';
 import { validateRoundDraft, type RoundField } from '@/logic/validation';
-import { Collapsible, Field } from '@/ui/components/form-controls';
+import { Collapsible, Field, ToggleRow } from '@/ui/components/form-controls';
+import { KeyboardAwareScrollView } from '@/ui/components/keyboard-aware';
 import { AppButton, SectionTitle } from '@/ui/components/primitives';
 import { DeckPicker, DiceToggle, ScoreChips, Stepper } from '@/ui/components/round-inputs';
 import { fontSize, spacing, useTheme } from '@/ui/theme';
@@ -18,6 +20,8 @@ export function emptyRoundDraft(roundNumber: number): RoundDraft {
     oppWins: 0,
     opponentDeck: null,
     comment: null,
+    lostToTilt: false,
+    tiltReason: null,
   };
 }
 
@@ -74,7 +78,7 @@ export function RoundForm({
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <KeyboardAwareScrollView contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.text }]}>Ronde {draft.roundNumber}</Text>
         <Stepper
@@ -113,6 +117,27 @@ export function RoundForm({
         suggestions={filteredDecks}
       />
 
+      {/* Le tilt n'explique qu'une défaite : le bloc n'apparaît qu'à ce moment. */}
+      {matchOutcome(draft) === 'LOSS' ? (
+        <View style={styles.group}>
+          <SectionTitle>Tilt</SectionTitle>
+          <ToggleRow
+            label="Perdu à cause du tilt"
+            value={draft.lostToTilt}
+            onValueChange={(lostToTilt) => patch({ lostToTilt })}
+          />
+          {draft.lostToTilt ? (
+            <Field
+              label="Pourquoi ?"
+              value={draft.tiltReason ?? ''}
+              onChangeText={(tiltReason) => patch({ tiltReason })}
+              placeholder="Jeu précipité, fatigue, frustration après la game 1…"
+              multiline
+            />
+          ) : null}
+        </View>
+      ) : null}
+
       <Collapsible title="Commentaire">
         <Field
           label="Ce qu'il faut retenir"
@@ -141,7 +166,7 @@ export function RoundForm({
           <AppButton label="Supprimer la ronde" variant="danger" onPress={onDelete} />
         ) : null}
       </View>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

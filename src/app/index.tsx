@@ -11,11 +11,13 @@ import {
   View,
 } from 'react-native';
 
-import { deleteEvent, duplicateEvent } from '@/db/events.repo';
+import { deleteEvent } from '@/db/events.repo';
 import { useAllData } from '@/hooks/use-data';
 import { eventTypeLabel } from '@/logic/constants';
 import { normalizeDeckKey } from '@/logic/decks';
+import { formatEventDeletionWarning } from '@/logic/format';
 import type { EventWithRounds } from '@/logic/types';
+import { useKeyboardOverlap } from '@/ui/components/keyboard-aware';
 import { EmptyState } from '@/ui/components/primitives';
 import { EventListItem } from '@/ui/components/list-items';
 import { fontSize, radius, spacing, TOUCH_TARGET, useTheme } from '@/ui/theme';
@@ -56,35 +58,47 @@ export default function EventsScreen() {
     return [...byYear.entries()].map(([year, items]) => ({ title: year, data: items }));
   }, [events, query]);
 
-  const confirmDelete = (id: number, name: string) => {
-    Alert.alert('Supprimer cet event ?', `« ${name} » et toutes ses rondes seront perdus.`, [
-      { text: 'Annuler', style: 'cancel' },
-      {
-        text: 'Supprimer',
-        style: 'destructive',
-        onPress: () => void deleteEvent(db, id),
-      },
-    ]);
+  const keyboard = useKeyboardOverlap();
+
+  const confirmDelete = (item: EventWithRounds) => {
+    Alert.alert(
+      'Supprimer cet event ?',
+      formatEventDeletionWarning(item.event.name, item.rounds.length),
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Supprimer',
+          style: 'destructive',
+          onPress: () => void deleteEvent(db, item.event.id),
+        },
+      ]
+    );
   };
 
+  /**
+   * Raccourci par appui long. **Trois boutons au maximum** : Android n'a que
+   * trois emplacements de dialogue, et React Native tronque avec
+   * `buttons.slice(0, 3)` — un quatrième bouton serait silencieusement ignoré.
+   * « Dupliquer » vit donc sur l'écran de détail, où la place ne manque pas.
+   */
   const openMenu = (item: EventWithRounds) => {
     Alert.alert(item.event.name, undefined, [
       { text: 'Annuler', style: 'cancel' },
       { text: 'Modifier', onPress: () => router.push(`/events/${item.event.id}/edit`) },
-      { text: 'Dupliquer', onPress: () => void duplicateEvent(db, item.event.id) },
-      {
-        text: 'Supprimer',
-        style: 'destructive',
-        onPress: () => confirmDelete(item.event.id, item.event.name),
-      },
+      { text: 'Supprimer', style: 'destructive', onPress: () => confirmDelete(item) },
     ]);
   };
 
   return (
-    <View style={styles.screen}>
+    <View
+      ref={keyboard.ref}
+      onLayout={keyboard.onLayout}
+      style={[styles.screen, { paddingBottom: keyboard.overlap }]}>
       <HeaderActions />
 
       <SectionList
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         sections={sections}
         keyExtractor={(item) => String(item.event.id)}
         contentContainerStyle={styles.list}
@@ -131,6 +145,8 @@ export default function EventsScreen() {
         }
       />
 
+      {/* Le bouton flottant disparaît avec le clavier : il se superposerait à la liste. */}
+      {keyboard.overlap === 0 ? (
       <Pressable
         accessibilityLabel="Ajouter un event"
         accessibilityRole="button"
@@ -141,6 +157,7 @@ export default function EventsScreen() {
         ]}>
         <Text style={[styles.fabLabel, { color: colors.primaryText }]}>+</Text>
       </Pressable>
+      ) : null}
     </View>
   );
 }

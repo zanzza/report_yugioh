@@ -1,3 +1,5 @@
+import { DatabaseSync } from 'node:sqlite';
+
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { importAll, loadAll } from '@/db/backup.repo';
@@ -11,7 +13,7 @@ import {
   setPaymentFlag,
   updateEvent,
 } from '@/db/events.repo';
-import { readSchemaVersion, SCHEMA_VERSION } from '@/db/migrations';
+import { MIGRATIONS, readSchemaVersion, SCHEMA_VERSION } from '@/db/migrations';
 import {
   countRounds,
   deleteRound,
@@ -33,6 +35,7 @@ function draft(overrides: Partial<EventDraft> = {}): EventDraft {
     finalResult: 'Top 64',
     finalStanding: 37,
     myDeck: 'Snake-Eye Fiendsmith',
+    deckListUrl: null,
     paidEvent: false,
     paidAccommodation: false,
     paidTransport: false,
@@ -50,6 +53,8 @@ function round(overrides: Partial<RoundDraft> = {}): RoundDraft {
     oppWins: 1,
     opponentDeck: 'Ryzeal',
     comment: null,
+    lostToTilt: false,
+    tiltReason: null,
     ...overrides,
   };
 }
@@ -150,6 +155,30 @@ describe('events', () => {
     expect(copyId).not.toBeNull();
     expect((await getEvent(harness.db, copyId!))?.name).toBe('YCS Lyon 2026 (copie)');
     expect(await listRounds(harness.db, copyId!)).toEqual([]);
+  });
+
+  it('ne fait rien, sans lever, sur un identifiant inexistant', async () => {
+    await insertEvent(harness.db, draft());
+
+    await expect(deleteEvent(harness.db, 4242)).resolves.toBeUndefined();
+    expect(await countEvents(harness.db)).toBe(1);
+  });
+
+  it('ne supprime que les rondes de l’event visé', async () => {
+    const target = await insertEvent(harness.db, draft({ name: 'À supprimer' }));
+    await insertRound(harness.db, target, round({ roundNumber: 1 }));
+    await insertRound(harness.db, target, round({ roundNumber: 2 }));
+
+    const survivor = await insertEvent(harness.db, draft({ name: 'À conserver' }));
+    await insertRound(harness.db, survivor, round({ roundNumber: 1 }));
+
+    await deleteEvent(harness.db, target);
+
+    // Le test de cascade ne porte que sur un seul event : lui seul ne pourrait
+    // pas détecter un DELETE trop large.
+    expect(await countEvents(harness.db)).toBe(1);
+    expect(await countRounds(harness.db)).toBe(1);
+    expect((await listRounds(harness.db, survivor)).map((r) => r.roundNumber)).toEqual([1]);
   });
 
   it('refuse un nom vide (contrainte CHECK)', async () => {
@@ -315,5 +344,103 @@ describe('export / import', () => {
     expect(all[0].event.name).toBe('Importé');
     expect(all[0].event.id).not.toBe(42); // identifiant réattribué
     expect(await countRounds(harness.db)).toBe(0);
+  });
+});
+
+describe('migration 2 — lien de liste et tilt', () => {
+  it('met à niveau une base v1 sans toucher aux données existantes', () => {
+    const raw = new DatabaseSync(':memory:');
+    raw.exec('PRAGMA foreign_keys = ON;');
+    raw.exec(MIGRATIONS[0].up);
+    raw.exec("INSERT INTO events (name, type, date) VALUES ('Ancien', 'LOCALS', '2025-01-01')");
+    raw.exec('INSERT INTO rounds (event_id, round_number, my_wins, opp_wins) VALUES (1, 1, 0, 2)');
+
+    raw.exec(MIGRATIONS[1].up);
+
+    expect(raw.prepare('SELECT deck_list_url FROM events').get()).toEqual({ deck_list_url: null });
+    expect(raw.prepare('SELECT lost_to_tilt, tilt_reason FROM rounds').get()).toEqual({
+      lost_to_tilt: 0,
+      tilt_reason: null,
+    });
+    raw.close();
+  });
+
+  it('refuse une valeur de tilt hors 0/1', () => {
+    const raw = new DatabaseSync(':memory:');
+    raw.exec(MIGRATIONS[0].up);
+    raw.exec(MIGRATIONS[1].up);
+    raw.exec("INSERT INTO events (name, type, date) VALUES ('E', 'LOCALS', '2025-01-01')");
+
+    expect(() =>
+      raw.exec('INSERT INTO rounds (event_id, round_number, lost_to_tilt) VALUES (1, 1, 2)')
+    ).toThrow();
+    raw.close();
+  });
+});
+
+describe('lien de liste', () => {
+  it('se relit tel quel et se vide avec une chaîne blanche', async () => {
+    const id = await insertEvent(harness.db, draft({ deckListUrl: 'https://example.com/liste/42' }));
+    expect((await getEvent(harness.db, id))?.deckListUrl).toBe('https://example.com/liste/42');
+
+    await updateEvent(harness.db, id, draft({ deckListUrl: '   ' }));
+    expect((await getEvent(harness.db, id))?.deckListUrl).toBeNull();
+  });
+
+  it('suit l’event dupliqué', async () => {
+    const id = await insertEvent(harness.db, draft({ deckListUrl: 'https://example.com/l' }));
+    const copyId = await duplicateEvent(harness.db, id);
+
+    expect((await getEvent(harness.db, copyId!))?.deckListUrl).toBe('https://example.com/l');
+  });
+});
+
+describe('tilt', () => {
+  it('enregistre le tilt et son explication sur une défaite', async () => {
+    const eventId = await insertEvent(harness.db, draft());
+    await insertRound(
+      harness.db,
+      eventId,
+      round({ myWins: 0, oppWins: 2, lostToTilt: true, tiltReason: '  jeu précipité ' })
+    );
+
+    const [saved] = await listRounds(harness.db, eventId);
+    expect(saved.lostToTilt).toBe(true);
+    expect(saved.tiltReason).toBe('jeu précipité');
+  });
+
+  it('efface le tilt quand le score n’est plus une défaite', async () => {
+    const eventId = await insertEvent(harness.db, draft());
+    const roundId = await insertRound(
+      harness.db,
+      eventId,
+      round({ myWins: 0, oppWins: 2, lostToTilt: true, tiltReason: 'fatigue' })
+    );
+
+    await updateRound(
+      harness.db,
+      roundId,
+      round({ myWins: 2, oppWins: 1, lostToTilt: true, tiltReason: 'fatigue' })
+    );
+
+    const [saved] = await listRounds(harness.db, eventId);
+    expect(saved.lostToTilt).toBe(false);
+    expect(saved.tiltReason).toBeNull();
+  });
+
+  it('survit à un aller-retour de sauvegarde', async () => {
+    const eventId = await insertEvent(harness.db, draft({ deckListUrl: 'https://example.com/l' }));
+    await insertRound(
+      harness.db,
+      eventId,
+      round({ myWins: 0, oppWins: 2, lostToTilt: true, tiltReason: 'fatigue' })
+    );
+    const before = await loadAll(harness.db);
+
+    const parsed = parseBackup(JSON.stringify(buildBackup(before, '2026-04-12T10:00:00.000Z')));
+    if (!parsed.ok) throw new Error(parsed.error);
+    await importAll(harness.db, parsed.backup.data, 'replace');
+
+    expect(withoutIds(await loadAll(harness.db))).toEqual(withoutIds(before));
   });
 });

@@ -1,5 +1,5 @@
 import { MAX_GAME_WINS, isEventType } from './constants';
-import { isValidIsoDate } from './validation';
+import { isValidDeckListUrl, isValidIsoDate } from './validation';
 import type { EventWithRounds, Round, TournamentEvent } from './types';
 
 /**
@@ -9,7 +9,12 @@ import type { EventWithRounds, Round, TournamentEvent } from './types';
  * Module pur : `exportedAt` est **passé en paramètre** plutôt que lu depuis
  * l'horloge, pour que `buildBackup` reste déterministe et testable.
  */
-export const BACKUP_SCHEMA_VERSION = 1;
+/**
+ * Version 2 : ajout du lien de liste (`deckListUrl`) et du tilt
+ * (`lostToTilt`, `tiltReason`). Une sauvegarde en version 1 reste lisible —
+ * les champs absents prennent leur valeur neutre.
+ */
+export const BACKUP_SCHEMA_VERSION = 2;
 export const BACKUP_APP_ID = 'report_yugioh';
 
 export interface BackupFile {
@@ -113,8 +118,19 @@ function parseEvent(raw: unknown, index: number): TournamentEvent | string {
   const myDeck = readStringOrNull(raw.myDeck);
   const transportName = readStringOrNull(raw.transportName);
   const notes = readStringOrNull(raw.notes);
-  if (finalResult === undefined || myDeck === undefined || transportName === undefined || notes === undefined) {
+  const deckListUrl = readStringOrNull(raw.deckListUrl);
+  if (
+    finalResult === undefined ||
+    myDeck === undefined ||
+    transportName === undefined ||
+    notes === undefined ||
+    deckListUrl === undefined
+  ) {
     return `Event « ${name} » : champ texte invalide.`;
+  }
+
+  if (deckListUrl !== null && !isValidDeckListUrl(deckListUrl)) {
+    return `Event « ${name} » : lien de liste invalide.`;
   }
 
   const paidEvent = readBool(raw.paidEvent);
@@ -133,6 +149,7 @@ function parseEvent(raw: unknown, index: number): TournamentEvent | string {
     finalResult,
     finalStanding,
     myDeck,
+    deckListUrl,
     paidEvent,
     paidAccommodation,
     paidTransport,
@@ -173,7 +190,24 @@ function parseRound(raw: unknown, index: number, knownEventIds: Set<number>): Ro
     return `Ronde ${roundNumber} : champ texte invalide.`;
   }
 
-  return { id, eventId, roundNumber, diceWon, myWins, oppWins, opponentDeck, comment };
+  const lostToTilt = readBool(raw.lostToTilt);
+  const tiltReason = readStringOrNull(raw.tiltReason);
+  if (lostToTilt === undefined || tiltReason === undefined) {
+    return `Ronde ${roundNumber} : indicateur de tilt invalide.`;
+  }
+
+  return {
+    id,
+    eventId,
+    roundNumber,
+    diceWon,
+    myWins,
+    oppWins,
+    opponentDeck,
+    comment,
+    lostToTilt,
+    tiltReason,
+  };
 }
 
 /**

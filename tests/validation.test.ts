@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { isValidIsoDate, validateEventDraft, validateRoundDraft } from '@/logic/validation';
+import {
+  isValidDeckListUrl,
+  isValidIsoDate,
+  normalizeDeckListUrl,
+  validateEventDraft,
+  validateRoundDraft,
+} from '@/logic/validation';
 import type { EventDraft, RoundDraft } from '@/logic/types';
 
 function eventDraft(overrides: Partial<EventDraft> = {}): EventDraft {
@@ -12,6 +18,7 @@ function eventDraft(overrides: Partial<EventDraft> = {}): EventDraft {
     finalResult: null,
     finalStanding: null,
     myDeck: null,
+    deckListUrl: null,
     paidEvent: false,
     paidAccommodation: false,
     paidTransport: false,
@@ -29,6 +36,8 @@ function roundDraft(overrides: Partial<RoundDraft> = {}): RoundDraft {
     oppWins: 1,
     opponentDeck: null,
     comment: null,
+    lostToTilt: false,
+    tiltReason: null,
     ...overrides,
   };
 }
@@ -106,5 +115,28 @@ describe('validateRoundDraft', () => {
   it('refuse un numéro de ronde invalide', () => {
     expect(validateRoundDraft(roundDraft({ roundNumber: 0 })).errors.roundNumber).toBeDefined();
     expect(validateRoundDraft(roundDraft({ roundNumber: -1 })).errors.roundNumber).toBeDefined();
+  });
+});
+
+describe('lien de liste', () => {
+  it('ajoute https:// quand le schéma manque', () => {
+    expect(normalizeDeckListUrl('ygoprodeck.com/deck/42')).toBe('https://ygoprodeck.com/deck/42');
+    expect(normalizeDeckListUrl('  http://exemple.fr/x ')).toBe('http://exemple.fr/x');
+    expect(normalizeDeckListUrl('   ')).toBeNull();
+  });
+
+  it('n’accepte que http et https', () => {
+    expect(isValidDeckListUrl('https://exemple.fr/liste')).toBe(true);
+    expect(isValidDeckListUrl('javascript:alert(1)')).toBe(false);
+    expect(isValidDeckListUrl('file:///etc/passwd')).toBe(false);
+    expect(isValidDeckListUrl('https://')).toBe(false);
+    expect(isValidDeckListUrl('https://a b.fr')).toBe(false);
+  });
+
+  it('signale un lien invalide sur le champ', () => {
+    const result = validateEventDraft(eventDraft({ deckListUrl: 'ftp://exemple.fr' }));
+
+    expect(result.ok).toBe(false);
+    expect(result.errors.deckListUrl).toBeDefined();
   });
 });

@@ -21,6 +21,8 @@ export function Field({
   keyboardType,
   autoFocus,
   multiline,
+  autoCapitalize,
+  autoCorrect,
 }: {
   label: string;
   value: string;
@@ -30,6 +32,8 @@ export function Field({
   keyboardType?: KeyboardTypeOptions;
   autoFocus?: boolean;
   multiline?: boolean;
+  autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
+  autoCorrect?: boolean;
 }) {
   const colors = useTheme();
 
@@ -44,6 +48,8 @@ export function Field({
         keyboardType={keyboardType}
         autoFocus={autoFocus}
         multiline={multiline}
+        autoCapitalize={autoCapitalize}
+        autoCorrect={autoCorrect}
         style={[
           styles.input,
           multiline && styles.inputMultiline,

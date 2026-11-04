@@ -27,7 +27,10 @@ d'écrire du code. En particulier : `expo-file-system` utilise l'API `File`/`Pat
    d'ICU varie selon les builds Hermes et casserait les snapshots entre Node et le
    téléphone. Utiliser `src/logic/format.ts` et `compareLabels` de
    `src/logic/decks.ts`.
-6. **Une mutation de repo appelle `bumpRevision()`** (`src/db/revision.ts`), ce qui
+6. **Écran avec champ de saisie = `KeyboardAwareScrollView`** (ou
+   `useKeyboardOverlap`), jamais `KeyboardAvoidingView` : en edge-to-edge Android
+   la fenêtre ne se redimensionne pas, et le pavé numérique recouvrirait le bas.
+7. **Une mutation de repo appelle `bumpRevision()`** (`src/db/revision.ts`), ce qui
    relance tout `useQuery` monté. Ne pas ajouter d'invalidation manuelle côté écran.
 
 ## Conventions de calcul (figées par les tests)
@@ -38,8 +41,14 @@ d'écrire du code. En particulier : `expo-file-system` utilise l'API `File`/`Pat
 - Un bye est implicite (pas de lancer de dé + victoire + pas d'adversaire) : compté
   au bilan, exclu des stats de dé et des matchups.
 - Effectif nul → `Rate.value === null`, jamais `NaN` ni `0`. L'UI affiche `—`.
-- Les rondes ne portent que 4 champs saisis : dé, score, deck adverse, commentaire.
-  Le deck que je joue est au niveau de l'**event**.
+- Les rondes portent 6 champs saisis : dé, score, deck adverse, commentaire, et
+  « perdu à cause du tilt » + son pourquoi. Le tilt ne vaut que sur une
+  **défaite** (le mapper le force à faux sinon) ; son dénominateur est le nombre
+  de vraies défaites, nulles exclues. Le deck que je joue, et le lien de sa liste
+  (`http(s)` uniquement), sont au niveau de l'**event**.
+- Le résumé généré **n'inclut ni frais ni matchups par défaut** (options
+  `includeExpenses` / `includeMatchups` pour les réactiver).
+- Les stats se filtrent « avec / sans locales » via `excludeEventTypes`.
 
 ## Vérifier
 

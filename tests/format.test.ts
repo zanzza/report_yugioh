@@ -10,9 +10,11 @@ import {
   formatGames,
   formatOrdinalFr,
   formatPercentFr,
+  formatEventDeletionWarning,
   formatRecord,
   formatScore,
   parseScore,
+  pluralFr,
 } from '@/logic/format';
 
 describe('formatPercentFr', () => {
@@ -79,6 +81,40 @@ describe('libellés', () => {
   it('écrit les ordinaux français', () => {
     expect(formatOrdinalFr(1)).toBe('1er');
     expect(formatOrdinalFr(37)).toBe('37e');
+  });
+});
+
+describe('pluralFr', () => {
+  it('n’accorde qu’à partir de deux', () => {
+    expect(pluralFr(0, 'ronde', 'rondes')).toBe('rondes');
+    expect(pluralFr(1, 'ronde', 'rondes')).toBe('ronde');
+    expect(pluralFr(8, 'ronde', 'rondes')).toBe('rondes');
+  });
+});
+
+describe('formatEventDeletionWarning', () => {
+  it('annonce le nombre de rondes en jeu', () => {
+    expect(formatEventDeletionWarning('YCS Lyon 2026', 8)).toBe(
+      '« YCS Lyon 2026 » et ses 8 rondes seront définitivement supprimés.'
+    );
+  });
+
+  it('supprime le nombre au singulier, où « sa 1 ronde » ne se dirait pas', () => {
+    expect(formatEventDeletionWarning('Locale', 1)).toBe(
+      '« Locale » et sa ronde seront définitivement supprimés.'
+    );
+  });
+
+  it('accorde au singulier un event sans aucune ronde', () => {
+    expect(formatEventDeletionWarning('YCS à venir', 0)).toBe(
+      '« YCS à venir » sera définitivement supprimé.'
+    );
+  });
+
+  it('nettoie les espaces autour du nom', () => {
+    expect(formatEventDeletionWarning('  Locale  ', 0)).toBe(
+      '« Locale » sera définitivement supprimé.'
+    );
   });
 });
 
