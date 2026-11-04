@@ -30,7 +30,12 @@ d'écrire du code. En particulier : `expo-file-system` utilise l'API `File`/`Pat
 6. **Écran avec champ de saisie = `KeyboardAwareScrollView`** (ou
    `useKeyboardOverlap`), jamais `KeyboardAvoidingView` : en edge-to-edge Android
    la fenêtre ne se redimensionne pas, et le pavé numérique recouvrirait le bas.
-7. **Une mutation de repo appelle `bumpRevision()`** (`src/db/revision.ts`), ce qui
+7. **Web/PWA : pas d'`Alert.alert`, `Share`, `expo-file-system` ni `router.back()`
+   nus.** Passer par `alert` (`src/ui/alert.tsx`), `shareText`, `backup-io`
+   (`.ts` natif / `.web.ts` web) et `goBack` (`src/ui/navigation.ts`). Sur le web,
+   `Alert.alert` est un no-op et une page ouverte par URL n'a pas d'historique. La
+   page doit être servie en COOP/COEP `require-corp` (voir README).
+8. **Une mutation de repo appelle `bumpRevision()`** (`src/db/revision.ts`), ce qui
    relance tout `useQuery` monté. Ne pas ajouter d'invalidation manuelle côté écran.
 
 ## Conventions de calcul (figées par les tests)

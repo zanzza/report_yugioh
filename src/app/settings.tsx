@@ -1,13 +1,13 @@
-import { File, Paths } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { importAll, loadAll, type ImportMode } from '@/db/backup.repo';
 import { SCHEMA_VERSION } from '@/db/migrations';
 import { useAllData } from '@/hooks/use-data';
 import { backupFileName, buildBackup, parseBackup } from '@/logic/backup';
+import { alert } from '@/ui/alert';
+import { pickBackupText, saveBackupFile } from '@/ui/backup-io';
 import { todayIso } from '@/ui/components/date-field';
 import { AppButton, Card, InfoRow, SectionTitle } from '@/ui/components/primitives';
 import { fontSize, spacing, useTheme } from '@/ui/theme';
@@ -24,7 +24,7 @@ export default function SettingsScreen() {
 
   const fail = (message: string) => {
     setStatus(null);
-    Alert.alert('Échec', message);
+    alert('Échec', message);
   };
 
   const exportBackup = async () => {
@@ -33,21 +33,13 @@ export default function SettingsScreen() {
       const snapshot = await loadAll(db);
       const backup = buildBackup(snapshot, new Date().toISOString());
 
-      const file = new File(Paths.cache, backupFileName(todayIso()));
-      if (file.exists) file.delete();
-      file.create();
-      file.write(JSON.stringify(backup, null, 2));
+      const note = await saveBackupFile(
+        backupFileName(todayIso()),
+        JSON.stringify(backup, null, 2)
+      );
 
       setStatus(`${backup.events.length} events et ${backup.rounds.length} rondes exportés.`);
-
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(file.uri, {
-          mimeType: 'application/json',
-          dialogTitle: 'Sauvegarde report_yugioh',
-        });
-      } else {
-        Alert.alert('Sauvegarde créée', `Fichier écrit dans :\n${file.uri}`);
-      }
+      if (note) alert('Sauvegarde créée', note);
     } catch (cause) {
       fail(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -70,10 +62,10 @@ export default function SettingsScreen() {
   const importBackup = async () => {
     setBusy(true);
     try {
-      const picked = await File.pickFileAsync({ mimeTypes: ['application/json'] });
-      if (picked.canceled) return;
+      const text = await pickBackupText();
+      if (text === null) return;
 
-      const parsed = parseBackup(await picked.result.text());
+      const parsed = parseBackup(text);
       if (!parsed.ok) {
         fail(parsed.error);
         return;
@@ -82,7 +74,7 @@ export default function SettingsScreen() {
       const { data: imported } = parsed.backup;
       const rounds = imported.reduce((total, item) => total + item.rounds.length, 0);
 
-      Alert.alert(
+      alert(
         'Importer cette sauvegarde ?',
         `Le fichier contient ${imported.length} events et ${rounds} rondes.`,
         [
@@ -95,7 +87,7 @@ export default function SettingsScreen() {
             text: 'Remplacer tout',
             style: 'destructive',
             onPress: () =>
-              Alert.alert(
+              alert(
                 'Remplacer toutes les données ?',
                 `Tes ${events.length} events actuels et leurs ${roundCount} rondes seront définitivement supprimés.`,
                 [
@@ -122,8 +114,10 @@ export default function SettingsScreen() {
       <Card>
         <SectionTitle>Sauvegarde</SectionTitle>
         <Text style={[styles.note, { color: colors.textMuted }]}>
-          Les données vivent uniquement sur ce téléphone : désinstaller l'app les efface. Exporte
-          après chaque tournoi et garde le fichier sur ton Drive.
+          {Platform.OS === 'web'
+            ? "Les données vivent uniquement dans ce navigateur : vider les données du site, ou iOS qui purge une PWA inutilisée, les efface."
+            : "Les données vivent uniquement sur ce téléphone : désinstaller l'app les efface."}{' '}
+          Exporte après chaque tournoi et garde le fichier sur ton Drive.
         </Text>
 
         <AppButton

@@ -2,7 +2,6 @@ import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useMemo, useState } from 'react';
 import {
-  Alert,
   Pressable,
   SectionList,
   StyleSheet,
@@ -18,6 +17,7 @@ import { normalizeDeckKey } from '@/logic/decks';
 import { formatEventDeletionWarning } from '@/logic/format';
 import type { EventWithRounds } from '@/logic/types';
 import { useKeyboardOverlap } from '@/ui/components/keyboard-aware';
+import { alert } from '@/ui/alert';
 import { EmptyState } from '@/ui/components/primitives';
 import { EventListItem } from '@/ui/components/list-items';
 import { fontSize, radius, spacing, TOUCH_TARGET, useTheme } from '@/ui/theme';
@@ -61,7 +61,7 @@ export default function EventsScreen() {
   const keyboard = useKeyboardOverlap();
 
   const confirmDelete = (item: EventWithRounds) => {
-    Alert.alert(
+    alert(
       'Supprimer cet event ?',
       formatEventDeletionWarning(item.event.name, item.rounds.length),
       [
@@ -82,7 +82,7 @@ export default function EventsScreen() {
    * « Dupliquer » vit donc sur l'écran de détail, où la place ne manque pas.
    */
   const openMenu = (item: EventWithRounds) => {
-    Alert.alert(item.event.name, undefined, [
+    alert(item.event.name, undefined, [
       { text: 'Annuler', style: 'cancel' },
       { text: 'Modifier', onPress: () => router.push(`/events/${item.event.id}/edit`) },
       { text: 'Supprimer', style: 'destructive', onPress: () => confirmDelete(item) },

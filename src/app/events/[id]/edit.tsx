@@ -4,6 +4,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { updateEvent } from '@/db/events.repo';
 import { eventToDraft } from '@/db/mappers';
 import { useEvent } from '@/hooks/use-data';
+import { goBack } from '@/ui/navigation';
 import { EmptyState } from '@/ui/components/primitives';
 import { EventForm } from '@/ui/forms/event-form';
 
@@ -24,7 +25,7 @@ export default function EditEventScreen() {
       submitLabel="Enregistrer les modifications"
       onSubmit={async (draft) => {
         await updateEvent(db, event.id, draft);
-        router.back();
+        goBack(router, `/events/${event.id}`);
       }}
     />
   );

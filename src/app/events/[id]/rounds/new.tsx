@@ -3,6 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 
 import { insertRound } from '@/db/rounds.repo';
 import { useNextRoundNumber } from '@/hooks/use-data';
+import { goBack } from '@/ui/navigation';
 import { RoundForm, emptyRoundDraft } from '@/ui/forms/round-form';
 
 export default function NewRoundScreen() {
@@ -25,7 +26,7 @@ export default function NewRoundScreen() {
       submitLabel="Enregistrer"
       onSubmit={async (draft) => {
         await insertRound(db, eventId, draft);
-        router.back();
+        goBack(router, `/events/${eventId}`);
       }}
       onSubmitNext={async (draft) => {
         await insertRound(db, eventId, draft);

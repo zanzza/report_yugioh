@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useMemo, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
   deleteEvent,
@@ -22,6 +22,9 @@ import {
 } from '@/logic/format';
 import { computeEventStats } from '@/logic/stats';
 import { generateEventSummary } from '@/logic/summary';
+import { alert } from '@/ui/alert';
+import { goBack } from '@/ui/navigation';
+import { shareText } from '@/ui/share-text';
 import { RoundListItem } from '@/ui/components/list-items';
 import { ToggleRow } from '@/ui/components/form-controls';
 import { AppButton, Card, EmptyState, InfoRow, SectionTitle } from '@/ui/components/primitives';
@@ -68,12 +71,12 @@ export default function EventDetailScreen() {
     try {
       await Linking.openURL(url);
     } catch {
-      Alert.alert('Lien impossible à ouvrir', url);
+      alert('Lien impossible à ouvrir', url);
     }
   };
 
   const confirmDeleteEvent = () => {
-    Alert.alert('Supprimer cet event ?', formatEventDeletionWarning(event.name, rounds.length), [
+    alert('Supprimer cet event ?', formatEventDeletionWarning(event.name, rounds.length), [
       { text: 'Annuler', style: 'cancel' },
       {
         text: 'Supprimer',
@@ -81,14 +84,14 @@ export default function EventDetailScreen() {
         onPress: async () => {
           setDeleting(true);
           await deleteEvent(db, event.id);
-          router.back();
+          goBack(router, '/');
         },
       },
     ]);
   };
 
   const confirmDeleteRound = (roundId: number, roundNumber: number) => {
-    Alert.alert(`Supprimer la ronde ${roundNumber} ?`, 'Les rondes suivantes seront renumérotées.', [
+    alert(`Supprimer la ronde ${roundNumber} ?`, 'Les rondes suivantes seront renumérotées.', [
       { text: 'Annuler', style: 'cancel' },
       { text: 'Supprimer', style: 'destructive', onPress: () => void deleteRound(db, roundId) },
     ]);
@@ -243,7 +246,7 @@ export default function EventDetailScreen() {
                 label="Partager"
                 variant="secondary"
                 style={styles.flex}
-                onPress={() => void Share.share({ message: summary })}
+                onPress={() => void shareText(summary)}
               />
               <AppButton
                 label="Plein écran"

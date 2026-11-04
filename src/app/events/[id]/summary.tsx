@@ -1,11 +1,12 @@
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useEventWithRounds } from '@/hooks/use-data';
 import { generateEventSummary } from '@/logic/summary';
 import { SegmentedControl } from '@/ui/components/form-controls';
+import { shareText } from '@/ui/share-text';
 import { AppButton, EmptyState } from '@/ui/components/primitives';
 import { fontSize, radius, spacing, useTheme } from '@/ui/theme';
 
@@ -66,7 +67,7 @@ export default function SummaryScreen() {
           label="Partager"
           variant="secondary"
           style={styles.flex}
-          onPress={() => void Share.share({ message: summary })}
+          onPress={() => void shareText(summary)}
         />
       </View>
     </ScrollView>

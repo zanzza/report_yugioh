@@ -1,11 +1,12 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { Alert } from 'react-native';
 
 import { roundToDraft } from '@/db/mappers';
 import { deleteRound, updateRound } from '@/db/rounds.repo';
 import { useRound } from '@/hooks/use-data';
+import { alert } from '@/ui/alert';
 import { EmptyState } from '@/ui/components/primitives';
+import { goBack } from '@/ui/navigation';
 import { RoundForm } from '@/ui/forms/round-form';
 
 export default function EditRoundScreen() {
@@ -20,7 +21,7 @@ export default function EditRoundScreen() {
   if (!round) return <EmptyState title="Ronde introuvable" />;
 
   const confirmDelete = () => {
-    Alert.alert(
+    alert(
       `Supprimer la ronde ${round.roundNumber} ?`,
       'Les rondes suivantes seront renumérotées.',
       [
@@ -30,7 +31,7 @@ export default function EditRoundScreen() {
           style: 'destructive',
           onPress: async () => {
             await deleteRound(db, round.id);
-            router.back();
+            goBack(router, `/events/${round.eventId}`);
           },
         },
       ]
@@ -43,7 +44,7 @@ export default function EditRoundScreen() {
       submitLabel="Enregistrer"
       onSubmit={async (draft) => {
         await updateRound(db, round.id, draft);
-        router.back();
+        goBack(router, `/events/${round.eventId}`);
       }}
       onDelete={confirmDelete}
     />

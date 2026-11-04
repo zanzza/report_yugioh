@@ -17,9 +17,10 @@ config.resolver.assetExts.push('wasm');
 // export web statique, ces en-têtes doivent venir de l'hébergeur.
 config.server.enhanceMiddleware = (middleware) => (req, res, next) => {
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
-  // `credentialless` évite d'exiger un en-tête CORP sur chaque ressource
-  // tierce ; `require-corp` est l'alternative plus stricte.
-  res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless');
+  // `require-corp` et non `credentialless` : Safari (donc toute PWA sur iPhone)
+  // ne supporte pas `credentialless`. Ça convient ici, l'app ne charge que des
+  // ressources de sa propre origine.
+  res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
   return middleware(req, res, next);
 };
 
