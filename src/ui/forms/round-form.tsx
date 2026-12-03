@@ -4,20 +4,22 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useDeckSuggestions } from '@/hooks/use-data';
 import { normalizeDeckKey } from '@/logic/decks';
 import { matchOutcome } from '@/logic/match';
-import type { RoundDraft } from '@/logic/types';
+import type { EventDay, RoundDraft } from '@/logic/types';
 import { validateRoundDraft, type RoundField } from '@/logic/validation';
-import { Collapsible, Field, ToggleRow } from '@/ui/components/form-controls';
+import { Collapsible, Field, SegmentedControl, ToggleRow } from '@/ui/components/form-controls';
 import { KeyboardAwareScrollView } from '@/ui/components/keyboard-aware';
 import { AppButton, SectionTitle } from '@/ui/components/primitives';
 import { DeckPicker, DiceToggle, ScoreChips, Stepper } from '@/ui/components/round-inputs';
 import { fontSize, spacing, useTheme } from '@/ui/theme';
 
-export function emptyRoundDraft(roundNumber: number): RoundDraft {
+export function emptyRoundDraft(roundNumber: number, day: EventDay | null = null): RoundDraft {
   return {
     roundNumber,
+    day,
     diceWon: null,
     myWins: 0,
     oppWins: 0,
+    opponentName: null,
     opponentDeck: null,
     comment: null,
     lostToTilt: false,
@@ -34,12 +36,15 @@ export function emptyRoundDraft(roundNumber: number): RoundDraft {
  */
 export function RoundForm({
   initial,
+  showDay,
   submitLabel,
   onSubmit,
   onSubmitNext,
   onDelete,
 }: {
   initial: RoundDraft;
+  /** Propose le choix J1 / J2 (YCS). */
+  showDay: boolean;
   submitLabel: string;
   onSubmit: (draft: RoundDraft) => Promise<void>;
   onSubmitNext?: (draft: RoundDraft) => Promise<void>;
@@ -71,7 +76,7 @@ export function RoundForm({
     setSaving(true);
     try {
       await action(draft);
-      if (keepGoing) setDraft(emptyRoundDraft(draft.roundNumber + 1));
+      if (keepGoing) setDraft(emptyRoundDraft(draft.roundNumber + 1, draft.day));
     } finally {
       setSaving(false);
     }
@@ -88,6 +93,20 @@ export function RoundForm({
       </View>
       {errors.roundNumber ? (
         <Text style={{ color: colors.danger, fontSize: fontSize.small }}>{errors.roundNumber}</Text>
+      ) : null}
+
+      {showDay ? (
+        <View style={styles.group}>
+          <SectionTitle>Journée</SectionTitle>
+          <SegmentedControl
+            options={[
+              { value: '1', label: 'J1' },
+              { value: '2', label: 'J2' },
+            ]}
+            value={String(draft.day ?? '')}
+            onChange={(day) => patch({ day: day === '2' ? 2 : 1 })}
+          />
+        </View>
       ) : null}
 
       <View style={styles.group}>
@@ -109,6 +128,15 @@ export function RoundForm({
           Laisse 0-0 pour préparer une ronde : elle sera comptée « en cours » et exclue des stats.
         </Text>
       </View>
+
+      <Field
+        label="Nom de l'adversaire (facultatif)"
+        value={draft.opponentName ?? ''}
+        onChangeText={(opponentName) => patch({ opponentName })}
+        placeholder="Prénom, pseudo…"
+        autoCapitalize="words"
+        autoCorrect={false}
+      />
 
       <DeckPicker
         label="Deck adverse"

@@ -11,9 +11,12 @@ export type EventType = 'YCS' | 'WCQ' | 'OTS' | 'REGIONAL' | 'LOCALS' | 'OTHER';
 /** Résultat d'un match, toujours **dérivé** du score, jamais stocké. */
 export type MatchOutcome = 'WIN' | 'LOSS' | 'DRAW' | 'UNPLAYED';
 
+/** Journée d'un YCS : J1 ou J2. */
+export type EventDay = 1 | 2;
+
 /**
- * Une ronde. Six informations saisies : le lancer de dé, le score, le deck
- * adverse, un commentaire, et — pour une défaite — si elle vient du tilt et
+ * Une ronde. Sept informations saisies : le lancer de dé, le score, le nom de
+ * l'adversaire, son deck, un commentaire, et — pour une défaite — si elle vient du tilt et
  * pourquoi.
  */
 export interface Round {
@@ -21,12 +24,16 @@ export interface Round {
   eventId: number;
   /** 1..n, unique par event. Ordre d'affichage et de calcul des séries. */
   roundNumber: number;
+  /** Journée, proposée sur les YCS seulement. `null` = non précisée. */
+  day: EventDay | null;
   /** `null` = pas de lancer de dé (bye, ou non renseigné). */
   diceWon: boolean | null;
   /** Manches gagnées par moi. Le score « 2-1 » vit ici, jamais en texte. */
   myWins: number;
   /** Manches gagnées par l'adversaire. */
   oppWins: number;
+  /** Nom du joueur affronté. Facultatif. */
+  opponentName: string | null;
   opponentDeck: string | null;
   comment: string | null;
   /**
@@ -110,9 +117,11 @@ export interface EventDraft {
 /** Saisie de formulaire de ronde, avant validation et insertion. */
 export interface RoundDraft {
   roundNumber: number;
+  day: EventDay | null;
   diceWon: boolean | null;
   myWins: number;
   oppWins: number;
+  opponentName: string | null;
   opponentDeck: string | null;
   comment: string | null;
   lostToTilt: boolean;

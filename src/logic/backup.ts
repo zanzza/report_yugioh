@@ -11,10 +11,11 @@ import type { EventWithRounds, Round, TournamentEvent } from './types';
  */
 /**
  * Version 2 : ajout du lien de liste (`deckListUrl`) et du tilt
- * (`lostToTilt`, `tiltReason`). Une sauvegarde en version 1 reste lisible —
- * les champs absents prennent leur valeur neutre.
+ * (`lostToTilt`, `tiltReason`). Version 3 : nom de l'adversaire
+ * (`opponentName`). Version 4 : journée J1/J2 (`day`). Les sauvegardes plus anciennes restent lisibles — les
+ * champs absents prennent leur valeur neutre.
  */
-export const BACKUP_SCHEMA_VERSION = 2;
+export const BACKUP_SCHEMA_VERSION = 4;
 export const BACKUP_APP_ID = 'report_yugioh';
 
 export interface BackupFile {
@@ -175,6 +176,9 @@ function parseRound(raw: unknown, index: number, knownEventIds: Set<number>): Ro
     return `Ronde n°${index + 1} : numéro de ronde invalide.`;
   }
 
+  const day = raw.day ?? null;
+  if (day !== null && day !== 1 && day !== 2) return `Ronde ${roundNumber} : journée invalide.`;
+
   const diceWon = readDiceWon(raw.diceWon);
   if (diceWon === undefined) return `Ronde ${roundNumber} : lancer de dé invalide.`;
 
@@ -184,9 +188,10 @@ function parseRound(raw: unknown, index: number, knownEventIds: Set<number>): Ro
     return `Ronde ${roundNumber} : score hors bornes (0 à ${MAX_GAME_WINS}).`;
   }
 
+  const opponentName = readStringOrNull(raw.opponentName);
   const opponentDeck = readStringOrNull(raw.opponentDeck);
   const comment = readStringOrNull(raw.comment);
-  if (opponentDeck === undefined || comment === undefined) {
+  if (opponentName === undefined || opponentDeck === undefined || comment === undefined) {
     return `Ronde ${roundNumber} : champ texte invalide.`;
   }
 
@@ -200,9 +205,11 @@ function parseRound(raw: unknown, index: number, knownEventIds: Set<number>): Ro
     id,
     eventId,
     roundNumber,
+    day,
     diceWon,
     myWins,
     oppWins,
+    opponentName,
     opponentDeck,
     comment,
     lostToTilt,

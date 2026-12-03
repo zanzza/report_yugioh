@@ -43,14 +43,17 @@ d'écrire du code. En particulier : `expo-file-system` utilise l'API `File`/`Pat
 - Taux de victoire = `victoires / matchs joués` : **une nulle compte comme une
   défaite**, mais le bilan affiché reste `5-2-1`.
 - Une ronde `0-0` est « en cours » et exclue de toutes les stats.
-- Un bye est implicite (pas de lancer de dé + victoire + pas d'adversaire) : compté
+- Un bye est implicite (pas de lancer de dé + victoire + ni nom ni deck adverse) : compté
   au bilan, exclu des stats de dé et des matchups.
 - Effectif nul → `Rate.value === null`, jamais `NaN` ni `0`. L'UI affiche `—`.
-- Les rondes portent 6 champs saisis : dé, score, deck adverse, commentaire, et
+- Les rondes portent 7 champs saisis : dé, score, nom de l'adversaire
+  (facultatif, omis du résumé s'il est vide), deck adverse, commentaire, et
   « perdu à cause du tilt » + son pourquoi. Le tilt ne vaut que sur une
   **défaite** (le mapper le force à faux sinon) ; son dénominateur est le nombre
   de vraies défaites, nulles exclues. Le deck que je joue, et le lien de sa liste
   (`http(s)` uniquement), sont au niveau de l'**event**.
+- Sur un event `YCS`, une ronde porte en plus sa journée (J1 / J2) ; le résumé
+  liste alors les rondes par journée.
 - Le résumé généré **n'inclut ni frais ni matchups par défaut** (options
   `includeExpenses` / `includeMatchups` pour les réactiver).
 - Les stats se filtrent « avec / sans locales » via `excludeEventTypes`.

@@ -206,6 +206,7 @@ export default function EventDetailScreen() {
               <RoundListItem
                 key={round.id}
                 round={round}
+                showDay={event.type === 'YCS'}
                 onPress={() => router.push(`/events/${event.id}/rounds/${round.id}`)}
                 onLongPress={() => confirmDeleteRound(round.id, round.roundNumber)}
               />

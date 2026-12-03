@@ -67,6 +67,20 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE rounds ADD COLUMN tilt_reason TEXT;
     `,
   },
+  {
+    // Nom du joueur affronté, facultatif.
+    to: 3,
+    up: `
+      ALTER TABLE rounds ADD COLUMN opponent_name TEXT;
+    `,
+  },
+  {
+    // Journée (J1 / J2) des rondes de YCS.
+    to: 4,
+    up: `
+      ALTER TABLE rounds ADD COLUMN day INTEGER CHECK (day IS NULL OR day IN (1, 2));
+    `,
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].to;

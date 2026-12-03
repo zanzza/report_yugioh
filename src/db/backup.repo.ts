@@ -73,10 +73,10 @@ export async function importAll(
 
       for (const round of rounds) {
         await db.runAsync(
-          `INSERT INTO rounds (event_id, round_number, dice_won, my_wins, opp_wins, opponent_deck, comment,
-              lost_to_tilt, tilt_reason)
-           VALUES ($event_id, $round_number, $dice_won, $my_wins, $opp_wins, $opponent_deck, $comment,
-              $lost_to_tilt, $tilt_reason)`,
+          `INSERT INTO rounds (event_id, round_number, day, dice_won, my_wins, opp_wins, opponent_name,
+              opponent_deck, comment, lost_to_tilt, tilt_reason)
+           VALUES ($event_id, $round_number, $day, $dice_won, $my_wins, $opp_wins, $opponent_name,
+              $opponent_deck, $comment, $lost_to_tilt, $tilt_reason)`,
           { ...roundToParams(round), $event_id: newEventId }
         );
         summary.rounds++;

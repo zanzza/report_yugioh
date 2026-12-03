@@ -48,9 +48,11 @@ function draft(overrides: Partial<EventDraft> = {}): EventDraft {
 function round(overrides: Partial<RoundDraft> = {}): RoundDraft {
   return {
     roundNumber: 1,
+    day: null,
     diceWon: true,
     myWins: 2,
     oppWins: 1,
+    opponentName: null,
     opponentDeck: 'Ryzeal',
     comment: null,
     lostToTilt: false,
@@ -442,5 +444,39 @@ describe('tilt', () => {
     await importAll(harness.db, parsed.backup.data, 'replace');
 
     expect(withoutIds(await loadAll(harness.db))).toEqual(withoutIds(before));
+  });
+});
+
+describe('nom de l’adversaire', () => {
+  it('est enregistré, nettoyé, effaçable et conservé par la sauvegarde', async () => {
+    const eventId = await insertEvent(harness.db, draft());
+    const id = await insertRound(harness.db, eventId, round({ opponentName: '  Paul ' }));
+    expect((await listRounds(harness.db, eventId))[0].opponentName).toBe('Paul');
+
+    const backup = buildBackup(await loadAll(harness.db), '2026-12-03');
+    const parsed = parseBackup(JSON.stringify(backup));
+    if (!parsed.ok) throw new Error(parsed.error);
+    await importAll(harness.db, parsed.backup.data, 'replace');
+    const [imported] = await loadAll(harness.db);
+    expect(imported.rounds[0].opponentName).toBe('Paul');
+
+    await updateRound(harness.db, imported.rounds[0].id, round({ opponentName: '   ' }));
+    expect((await listRounds(harness.db, imported.event.id))[0].opponentName).toBeNull();
+    expect(id).toBeGreaterThan(0);
+  });
+});
+
+describe('journée J1 / J2', () => {
+  it('est enregistrée, modifiable et conservée par la sauvegarde', async () => {
+    const eventId = await insertEvent(harness.db, draft());
+    const id = await insertRound(harness.db, eventId, round({ day: 1 }));
+    await updateRound(harness.db, id, round({ day: 2 }));
+    expect((await listRounds(harness.db, eventId))[0].day).toBe(2);
+
+    const backup = buildBackup(await loadAll(harness.db), '2026-12-03');
+    const parsed = parseBackup(JSON.stringify(backup));
+    if (!parsed.ok) throw new Error(parsed.error);
+    await importAll(harness.db, parsed.backup.data, 'replace');
+    expect((await loadAll(harness.db))[0].rounds[0].day).toBe(2);
   });
 });

@@ -32,9 +32,11 @@ export interface RoundRow {
   id: number;
   event_id: number;
   round_number: number;
+  day: number | null;
   dice_won: number | null;
   my_wins: number;
   opp_wins: number;
+  opponent_name: string | null;
   opponent_deck: string | null;
   comment: string | null;
   lost_to_tilt: number;
@@ -70,9 +72,11 @@ export function rowToRound(row: RoundRow): Round {
     id: row.id,
     eventId: row.event_id,
     roundNumber: row.round_number,
+    day: row.day === 1 || row.day === 2 ? row.day : null,
     diceWon: row.dice_won === null ? null : toBool(row.dice_won),
     myWins: row.my_wins,
     oppWins: row.opp_wins,
+    opponentName: row.opponent_name,
     opponentDeck: row.opponent_deck,
     comment: row.comment,
     lostToTilt: toBool(row.lost_to_tilt),
@@ -119,9 +123,11 @@ export function roundToParams(draft: RoundDraft) {
 
   return {
     $round_number: draft.roundNumber,
+    $day: draft.day,
     $dice_won: draft.diceWon === null ? null : fromBool(draft.diceWon),
     $my_wins: draft.myWins,
     $opp_wins: draft.oppWins,
+    $opponent_name: trimOrNull(draft.opponentName),
     $opponent_deck: cleanDeckName(draft.opponentDeck),
     $comment: trimOrNull(draft.comment),
     $lost_to_tilt: fromBool(tilt),
@@ -139,9 +145,11 @@ export function eventToDraft(event: TournamentEvent): EventDraft {
 export function roundToDraft(round: Round): RoundDraft {
   return {
     roundNumber: round.roundNumber,
+    day: round.day,
     diceWon: round.diceWon,
     myWins: round.myWins,
     oppWins: round.oppWins,
+    opponentName: round.opponentName,
     opponentDeck: round.opponentDeck,
     comment: round.comment,
     lostToTilt: round.lostToTilt,

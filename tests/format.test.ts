@@ -73,8 +73,8 @@ describe('bilans et scores', () => {
 
 describe('libellés', () => {
   it('nomme le lancer de dé', () => {
-    expect(formatDice(true)).toBe('dé gagné');
-    expect(formatDice(false)).toBe('dé perdu');
+    expect(formatDice(true)).toBe('🎲✅');
+    expect(formatDice(false)).toBe('🎲❌');
     expect(formatDice(null)).toBe('pas de lancer');
   });
 

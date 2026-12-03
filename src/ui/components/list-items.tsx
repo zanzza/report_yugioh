@@ -62,13 +62,15 @@ export function EventListItem({
   );
 }
 
-/** `R3 · V 2-1 · Maliss · dé gagné`, avec un liseré de couleur du résultat. */
+/** `R3 · V 2-1 · Maliss · 🎲✅`, avec un liseré de couleur du résultat. */
 export function RoundListItem({
   round,
+  showDay,
   onPress,
   onLongPress,
 }: {
   round: Round;
+  showDay?: boolean;
   onPress: () => void;
   onLongPress?: () => void;
 }) {
@@ -78,6 +80,8 @@ export function RoundListItem({
   const bye = isBye(round);
 
   const details = [
+    showDay && round.day !== null ? `J${round.day}` : null,
+    round.opponentName?.trim() || null,
     round.opponentDeck ?? (bye ? 'bye' : 'deck non noté'),
     bye ? null : formatDice(round.diceWon),
     round.lostToTilt && outcome === 'LOSS' ? 'tilt' : null,

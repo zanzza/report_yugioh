@@ -34,6 +34,8 @@ function roundDraft(overrides: Partial<RoundDraft> = {}): RoundDraft {
     diceWon: true,
     myWins: 2,
     oppWins: 1,
+    day: null,
+    opponentName: null,
     opponentDeck: null,
     comment: null,
     lostToTilt: false,

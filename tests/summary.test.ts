@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { NBSP } from '@/logic/format';
-import { generateEventSummary, generateEventSummaryLines } from '@/logic/summary';
+import { generateEventSummary, generateEventSummaryLines, splitSummary } from '@/logic/summary';
 import { makeEvent, r, ycsLyon } from './fixtures';
 
 /** Pourcentage avec l'espace insécable, sans avoir à écrire le caractère brut. */
@@ -27,13 +27,13 @@ describe('generateEventSummary — texte de référence', () => {
       '',
       'RONDES',
       'R1 — BYE (2-0)',
-      'R2 — V 2-0 vs Ryzeal (dé gagné)',
-      'R3 — V 2-1 vs Tenpai Dragon (dé perdu) · « top parfait en game 3 »',
-      'R4 — V 2-1 vs Maliss (dé gagné)',
-      'R5 — D 1-2 vs Snake-Eye Fiendsmith (dé gagné) · « miroir, side raté »',
-      'R6 — N 1-1 vs Ryzeal (dé perdu) · « time out pendant la game 3 »',
-      'R7 — D 0-2 vs Tenpai Dragon (dé perdu) · « Bystial + Droll, aucune chance »',
-      'R8 — V 2-1 vs White Forest (dé gagné)',
+      'R2 — V 2-0 vs Ryzeal (🎲✅)',
+      'R3 — V 2-1 vs Tenpai Dragon (🎲❌) · « top parfait en game 3 »',
+      'R4 — V 2-1 vs Maliss (🎲✅)',
+      'R5 — D 1-2 vs Snake-Eye Fiendsmith (🎲✅) · « miroir, side raté »',
+      'R6 — N 1-1 vs Ryzeal (🎲❌) · « time out pendant la game 3 »',
+      'R7 — D 0-2 vs Tenpai Dragon (🎲❌) · « Bystial + Droll, aucune chance »',
+      'R8 — V 2-1 vs White Forest (🎲✅)',
     ];
 
     expect(generateEventSummaryLines(ycsLyon)).toEqual(expected);
@@ -120,14 +120,14 @@ describe('generateEventSummary — sections omises', () => {
 
     expect(text).toContain('Tilt : 1 défaite sur 2');
     expect(text).toContain(
-      'R5 — D 1-2 vs Snake-Eye Fiendsmith (dé gagné) · tilt : jeu précipité après le time · « miroir, side raté »'
+      'R5 — D 1-2 vs Snake-Eye Fiendsmith (🎲✅) · tilt : jeu précipité après le time · « miroir, side raté »'
     );
   });
 
   it('masque les commentaires sur demande', () => {
     const text = generateEventSummary(ycsLyon, { includeComments: false });
 
-    expect(text).toContain('R3 — V 2-1 vs Tenpai Dragon (dé perdu)');
+    expect(text).toContain('R3 — V 2-1 vs Tenpai Dragon (🎲❌)');
     expect(text).not.toContain('top parfait en game 3');
   });
 
@@ -181,5 +181,127 @@ describe('generateEventSummary — cas dégénérés', () => {
     });
 
     expect(text).not.toContain('Meilleure série');
+  });
+});
+
+describe('splitSummary — découpage des longs résumés', () => {
+  const line = (label: string, length: number) => label + 'x'.repeat(length - label.length);
+
+  it('renvoie le texte tel quel tant qu’il ne dépasse pas 2000 caractères', () => {
+    const short = generateEventSummary(ycsLyon);
+    expect(splitSummary(short)).toEqual([short]);
+
+    const exactly2000 = Array.from({ length: 20 }, () => 'x'.repeat(99)).join('\n') + '\n';
+    expect(exactly2000.length).toBe(2000);
+    expect(splitSummary(exactly2000)).toEqual([exactly2000]);
+  });
+
+  it('découpe au-delà de 2000 caractères en parties d’au plus 1800', () => {
+    const lines = Array.from({ length: 50 }, (_, i) => line(`R${i + 1} — `, 100));
+    const text = lines.join('\n');
+    expect(text.length).toBeGreaterThan(2000);
+
+    const parts = splitSummary(text);
+    expect(parts.length).toBeGreaterThan(1);
+    for (const part of parts) expect(part.length).toBeLessThanOrEqual(1800);
+    // Aucune ligne perdue ni coupée.
+    expect(parts.join('\n').split('\n')).toEqual(lines);
+    // 17 lignes de 100 + 16 sauts = 1716 ; une 18e dépasserait 1800.
+    expect(parts.map((p) => p.split('\n').length)).toEqual([17, 17, 16]);
+  });
+
+  it('ne laisse ni ligne vide en bordure ni titre orphelin en bas de partie', () => {
+    const text = [
+      ...Array.from({ length: 17 }, (_, i) => line(`A${i} `, 100)),
+      '',
+      'RONDES',
+      ...Array.from({ length: 10 }, (_, i) => line(`B${i} `, 100)),
+    ].join('\n');
+
+    const parts = splitSummary(text);
+    expect(parts).toHaveLength(2);
+    expect(parts[0].endsWith('\n')).toBe(false);
+    expect(parts[0].split('\n')).toHaveLength(17);
+    expect(parts[1].startsWith('RONDES\nB0 ')).toBe(true);
+  });
+
+  it('coupe sur une espace une ligne plus longue qu’une partie', () => {
+    const words = Array.from({ length: 500 }, (_, i) => `mot${i}`);
+    const text = `NOTES\n${words.join(' ')}`;
+
+    const parts = splitSummary(text);
+    expect(parts.length).toBeGreaterThan(1);
+    for (const part of parts) expect(part.length).toBeLessThanOrEqual(1800);
+    expect(parts.join(' ').split(/\s+/)).toEqual(['NOTES', ...words]);
+  });
+
+  it('coupe net une ligne sans espace, sans casser un emoji', () => {
+    const text = '🙂'.repeat(1500); // 3000 unités UTF-16
+    const parts = splitSummary(text);
+    for (const part of parts) {
+      expect(part.length).toBeLessThanOrEqual(1800);
+      expect(part.length % 2).toBe(0);
+    }
+    expect(parts.join('')).toBe(text);
+  });
+
+  it('respecte des seuils personnalisés', () => {
+    expect(splitSummary('aaa\nbbb\nccc', { threshold: 5, maxPartLength: 7 })).toEqual([
+      'aaa\nbbb',
+      'ccc',
+    ]);
+  });
+});
+
+describe('generateEventSummary — nom de l’adversaire', () => {
+  const lineFor = (opponentName: string | null, opponentDeck: string | null) =>
+    generateEventSummaryLines({
+      event: makeEvent(),
+      rounds: [{ ...r(1, true, 2, 0, opponentDeck), opponentName }],
+    }).find((l) => l.startsWith('R1 '));
+
+  it('affiche le nom devant le deck, ou seul', () => {
+    expect(lineFor('Paul', 'Ryzeal')).toBe('R1 — V 2-0 vs Paul, Ryzeal (🎲✅)');
+    expect(lineFor('Paul', null)).toBe('R1 — V 2-0 vs Paul (🎲✅)');
+  });
+
+  it('n’ajoute rien quand le champ est vide', () => {
+    for (const empty of [null, '', '   ']) {
+      expect(lineFor(empty, 'Ryzeal')).toBe('R1 — V 2-0 vs Ryzeal (🎲✅)');
+      expect(lineFor(empty, null)).toBe('R1 — V 2-0 (🎲✅)');
+    }
+  });
+
+  it('ne traite pas comme un bye une ronde dont l’adversaire est nommé', () => {
+    const text = generateEventSummary({
+      event: makeEvent(),
+      rounds: [{ ...r(1, null, 2, 0), opponentName: 'Paul' }],
+    });
+    expect(text).toContain('vs Paul');
+    expect(text).not.toContain('BYE');
+  });
+});
+
+describe('generateEventSummary — journées d’un YCS', () => {
+  const rounds = [
+    { ...r(2, true, 2, 0, 'Maliss'), day: 2 as const },
+    { ...r(1, true, 2, 0, 'Ryzeal'), day: 1 as const },
+  ];
+
+  it('liste les rondes par journée', () => {
+    const lines = generateEventSummaryLines({ event: makeEvent({ type: 'YCS' }), rounds });
+    expect(lines.slice(lines.indexOf('RONDES — J1'))).toEqual([
+      'RONDES — J1',
+      'R1 — V 2-0 vs Ryzeal (🎲✅)',
+      '',
+      'RONDES — J2',
+      'R2 — V 2-0 vs Maliss (🎲✅)',
+    ]);
+  });
+
+  it('ignore la journée hors YCS', () => {
+    const lines = generateEventSummaryLines({ event: makeEvent({ type: 'LOCALS' }), rounds });
+    expect(lines).toContain('RONDES');
+    expect(lines.join('\n')).not.toContain('J1');
   });
 });

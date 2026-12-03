@@ -156,10 +156,10 @@ export function formatRoundOutcome(r: Round): string {
   return formatOutcomeLetter(matchOutcome(r));
 }
 
-/** `dé gagné` / `dé perdu` / `pas de lancer`. */
+/** `🎲✅` (dé gagné) / `🎲❌` (dé perdu) / `pas de lancer`. */
 export function formatDice(diceWon: boolean | null): string {
   if (diceWon === null) return 'pas de lancer';
-  return diceWon ? 'dé gagné' : 'dé perdu';
+  return diceWon ? '🎲✅' : '🎲❌';
 }
 
 /** `37e`, `1er`. */
