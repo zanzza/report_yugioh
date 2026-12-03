@@ -21,6 +21,7 @@ export interface EventRow {
   final_standing: number | null;
   my_deck: string | null;
   deck_list_url: string | null;
+  deck_list_image: string | null;
   paid_event: number;
   paid_accommodation: number;
   paid_transport: number;
@@ -59,6 +60,7 @@ export function rowToEvent(row: EventRow): TournamentEvent {
     finalStanding: row.final_standing,
     myDeck: row.my_deck,
     deckListUrl: row.deck_list_url,
+    deckListImage: row.deck_list_image,
     paidEvent: toBool(row.paid_event),
     paidAccommodation: toBool(row.paid_accommodation),
     paidTransport: toBool(row.paid_transport),
@@ -103,6 +105,7 @@ export function eventToParams(draft: EventDraft) {
     // pour limiter la fragmentation des groupes de stats.
     $my_deck: cleanDeckName(draft.myDeck),
     $deck_list_url: trimOrNull(draft.deckListUrl),
+    $deck_list_image: draft.deckListImage,
     $paid_event: fromBool(draft.paidEvent),
     $paid_accommodation: fromBool(draft.paidAccommodation),
     $paid_transport: fromBool(draft.paidTransport),

@@ -61,10 +61,10 @@ export async function importAll(
       const inserted = await db.runAsync(
         `INSERT INTO events (
            name, type, date, player_count, final_result, final_standing, my_deck,
-           deck_list_url, paid_event, paid_accommodation, paid_transport, transport_name, notes
+           deck_list_url, deck_list_image, paid_event, paid_accommodation, paid_transport, transport_name, notes
          ) VALUES (
            $name, $type, $date, $player_count, $final_result, $final_standing, $my_deck,
-           $deck_list_url, $paid_event, $paid_accommodation, $paid_transport, $transport_name, $notes
+           $deck_list_url, $deck_list_image, $paid_event, $paid_accommodation, $paid_transport, $transport_name, $notes
          )`,
         eventToParams(draft)
       );

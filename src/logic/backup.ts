@@ -1,4 +1,5 @@
 import { MAX_GAME_WINS, isEventType } from './constants';
+import { isValidImageDataUri } from './image';
 import { isValidDeckListUrl, isValidIsoDate } from './validation';
 import type { EventWithRounds, Round, TournamentEvent } from './types';
 
@@ -12,10 +13,10 @@ import type { EventWithRounds, Round, TournamentEvent } from './types';
 /**
  * Version 2 : ajout du lien de liste (`deckListUrl`) et du tilt
  * (`lostToTilt`, `tiltReason`). Version 3 : nom de l'adversaire
- * (`opponentName`). Version 4 : journée J1/J2 (`day`). Les sauvegardes plus anciennes restent lisibles — les
+ * (`opponentName`). Version 4 : journée J1/J2 (`day`). Version 5 : image de la liste (`deckListImage`). Les sauvegardes plus anciennes restent lisibles — les
  * champs absents prennent leur valeur neutre.
  */
-export const BACKUP_SCHEMA_VERSION = 4;
+export const BACKUP_SCHEMA_VERSION = 5;
 export const BACKUP_APP_ID = 'report_yugioh';
 
 export interface BackupFile {
@@ -134,6 +135,11 @@ function parseEvent(raw: unknown, index: number): TournamentEvent | string {
     return `Event « ${name} » : lien de liste invalide.`;
   }
 
+  const deckListImage = readStringOrNull(raw.deckListImage);
+  if (deckListImage === undefined || (deckListImage !== null && !isValidImageDataUri(deckListImage))) {
+    return `Event « ${name} » : image de liste invalide.`;
+  }
+
   const paidEvent = readBool(raw.paidEvent);
   const paidAccommodation = readBool(raw.paidAccommodation);
   const paidTransport = readBool(raw.paidTransport);
@@ -151,6 +157,7 @@ function parseEvent(raw: unknown, index: number): TournamentEvent | string {
     finalStanding,
     myDeck,
     deckListUrl,
+    deckListImage,
     paidEvent,
     paidAccommodation,
     paidTransport,

@@ -51,6 +51,14 @@
       ],
       "expo-sqlite",
       "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Autoriser $(PRODUCT_NAME) à accéder à tes photos pour joindre l'image d'une liste.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
       "@react-native-community/datetimepicker"
     ],
     "experiments": {

@@ -25,6 +25,7 @@ import { generateEventSummary } from '@/logic/summary';
 import { alert } from '@/ui/alert';
 import { goBack } from '@/ui/navigation';
 import { shareText } from '@/ui/share-text';
+import { DeckImagePreview } from '@/ui/components/deck-image';
 import { RoundListItem } from '@/ui/components/list-items';
 import { ToggleRow } from '@/ui/components/form-controls';
 import { AppButton, Card, EmptyState, InfoRow, SectionTitle } from '@/ui/components/primitives';
@@ -128,6 +129,8 @@ export default function EventDetailScreen() {
             </Text>
           </Pressable>
         ) : null}
+
+        {event.deckListImage !== null ? <DeckImagePreview uri={event.deckListImage} /> : null}
 
         <AppButton
           label="Modifier l'event"

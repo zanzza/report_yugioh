@@ -19,6 +19,7 @@ function eventDraft(overrides: Partial<EventDraft> = {}): EventDraft {
     finalStanding: null,
     myDeck: null,
     deckListUrl: null,
+    deckListImage: null,
     paidEvent: false,
     paidAccommodation: false,
     paidTransport: false,

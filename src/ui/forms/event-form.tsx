@@ -6,6 +6,7 @@ import { EVENT_TYPES, eventTypeLabel } from '@/logic/constants';
 import type { EventDraft, EventType } from '@/logic/types';
 import { normalizeDeckListUrl, validateEventDraft, type EventField } from '@/logic/validation';
 import { DateField, todayIso } from '@/ui/components/date-field';
+import { DeckImageField } from '@/ui/components/deck-image';
 import { ChipGroup, Collapsible, Field, ToggleRow } from '@/ui/components/form-controls';
 import { KeyboardAwareScrollView } from '@/ui/components/keyboard-aware';
 import { AppButton, SectionTitle } from '@/ui/components/primitives';
@@ -26,6 +27,7 @@ export function emptyEventDraft(): EventDraft {
     finalStanding: null,
     myDeck: null,
     deckListUrl: null,
+    deckListImage: null,
     paidEvent: false,
     paidAccommodation: false,
     paidTransport: false,
@@ -142,6 +144,11 @@ export function EventForm({
           autoCapitalize="none"
           autoCorrect={false}
           error={errors.deckListUrl}
+        />
+
+        <DeckImageField
+          value={draft.deckListImage}
+          onChange={(deckListImage) => patch({ deckListImage })}
         />
 
         <Collapsible title="Détails et frais">

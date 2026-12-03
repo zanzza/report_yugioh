@@ -81,6 +81,13 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE rounds ADD COLUMN day INTEGER CHECK (day IS NULL OR day IN (1, 2));
     `,
   },
+  {
+    // Image de la liste jouée, en `data:` URI.
+    to: 5,
+    up: `
+      ALTER TABLE events ADD COLUMN deck_list_image TEXT;
+    `,
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].to;

@@ -36,6 +36,7 @@ function draft(overrides: Partial<EventDraft> = {}): EventDraft {
     finalStanding: 37,
     myDeck: 'Snake-Eye Fiendsmith',
     deckListUrl: null,
+    deckListImage: null,
     paidEvent: false,
     paidAccommodation: false,
     paidTransport: false,
@@ -478,5 +479,23 @@ describe('journée J1 / J2', () => {
     if (!parsed.ok) throw new Error(parsed.error);
     await importAll(harness.db, parsed.backup.data, 'replace');
     expect((await loadAll(harness.db))[0].rounds[0].day).toBe(2);
+  });
+});
+
+describe('image de la liste', () => {
+  it('est enregistrée, conservée par la sauvegarde puis retirable', async () => {
+    const image = 'data:image/jpeg;base64,/9j/4AAQ==';
+    const id = await insertEvent(harness.db, draft({ deckListImage: image }));
+    expect((await getEvent(harness.db, id))?.deckListImage).toBe(image);
+
+    const backup = buildBackup(await loadAll(harness.db), '2026-12-03');
+    const parsed = parseBackup(JSON.stringify(backup));
+    if (!parsed.ok) throw new Error(parsed.error);
+    await importAll(harness.db, parsed.backup.data, 'replace');
+    const [{ event }] = await loadAll(harness.db);
+    expect(event.deckListImage).toBe(image);
+
+    await updateEvent(harness.db, event.id, draft({ deckListImage: null }));
+    expect((await getEvent(harness.db, event.id))?.deckListImage).toBeNull();
   });
 });

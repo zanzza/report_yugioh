@@ -60,6 +60,8 @@ export interface TournamentEvent {
   myDeck: string | null;
   /** Lien vers la liste jouée (decklist en ligne). `http(s)://` uniquement. */
   deckListUrl: string | null;
+  /** Image de la liste jouée, en `data:` URI. */
+  deckListImage: string | null;
   paidEvent: boolean;
   paidAccommodation: boolean;
   paidTransport: boolean;
@@ -107,6 +109,7 @@ export interface EventDraft {
   finalStanding: number | null;
   myDeck: string | null;
   deckListUrl: string | null;
+  deckListImage: string | null;
   paidEvent: boolean;
   paidAccommodation: boolean;
   paidTransport: boolean;

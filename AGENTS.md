@@ -52,6 +52,8 @@ d'écrire du code. En particulier : `expo-file-system` utilise l'API `File`/`Pat
   **défaite** (le mapper le force à faux sinon) ; son dénominateur est le nombre
   de vraies défaites, nulles exclues. Le deck que je joue, et le lien de sa liste
   (`http(s)` uniquement), sont au niveau de l'**event**.
+- L'image de la liste jouée (`deckListImage`, niveau event) est réduite puis
+  stockée en `data:` URI dans la base, donc incluse dans les sauvegardes.
 - Sur un event `YCS`, une ronde porte en plus sa journée (J1 / J2) ; le résumé
   liste alors les rondes par journée.
 - Le résumé généré **n'inclut ni frais ni matchups par défaut** (options
