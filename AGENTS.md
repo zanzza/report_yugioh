@@ -27,7 +27,15 @@ d'écrire du code. En particulier : `expo-file-system` utilise l'API `File`/`Pat
    d'ICU varie selon les builds Hermes et casserait les snapshots entre Node et le
    téléphone. Utiliser `src/logic/format.ts` et `compareLabels` de
    `src/logic/decks.ts`.
-6. **Une mutation de repo appelle `bumpRevision()`** (`src/db/revision.ts`), ce qui
+6. **Écran avec champ de saisie = `KeyboardAwareScrollView`** (ou
+   `useKeyboardOverlap`), jamais `KeyboardAvoidingView` : en edge-to-edge Android
+   la fenêtre ne se redimensionne pas, et le pavé numérique recouvrirait le bas.
+7. **Web/PWA : pas d'`Alert.alert`, `Share`, `expo-file-system` ni `router.back()`
+   nus.** Passer par `alert` (`src/ui/alert.tsx`), `shareText`, `backup-io`
+   (`.ts` natif / `.web.ts` web) et `goBack` (`src/ui/navigation.ts`). Sur le web,
+   `Alert.alert` est un no-op et une page ouverte par URL n'a pas d'historique. La
+   page doit être servie en COOP/COEP `require-corp` (voir README).
+8. **Une mutation de repo appelle `bumpRevision()`** (`src/db/revision.ts`), ce qui
    relance tout `useQuery` monté. Ne pas ajouter d'invalidation manuelle côté écran.
 
 ## Conventions de calcul (figées par les tests)
@@ -35,11 +43,20 @@ d'écrire du code. En particulier : `expo-file-system` utilise l'API `File`/`Pat
 - Taux de victoire = `victoires / matchs joués` : **une nulle compte comme une
   défaite**, mais le bilan affiché reste `5-2-1`.
 - Une ronde `0-0` est « en cours » et exclue de toutes les stats.
-- Un bye est implicite (pas de lancer de dé + victoire + pas d'adversaire) : compté
+- Un bye est implicite (pas de lancer de dé + victoire + ni nom ni deck adverse) : compté
   au bilan, exclu des stats de dé et des matchups.
 - Effectif nul → `Rate.value === null`, jamais `NaN` ni `0`. L'UI affiche `—`.
-- Les rondes ne portent que 4 champs saisis : dé, score, deck adverse, commentaire.
-  Le deck que je joue est au niveau de l'**event**.
+- Les rondes portent 7 champs saisis : dé, score, nom de l'adversaire
+  (facultatif, omis du résumé s'il est vide), deck adverse, commentaire, et
+  « perdu à cause du tilt » + son pourquoi. Le tilt ne vaut que sur une
+  **défaite** (le mapper le force à faux sinon) ; son dénominateur est le nombre
+  de vraies défaites, nulles exclues. Le deck que je joue, et le lien de sa liste
+  (`http(s)` uniquement), sont au niveau de l'**event**.
+- Sur un event `YCS`, une ronde porte en plus sa journée (J1 / J2) ; le résumé
+  liste alors les rondes par journée.
+- Le résumé généré **n'inclut ni frais ni matchups par défaut** (options
+  `includeExpenses` / `includeMatchups` pour les réactiver).
+- Les stats se filtrent « avec / sans locales » via `excludeEventTypes`.
 
 ## Vérifier
 

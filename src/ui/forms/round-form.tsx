@@ -1,23 +1,29 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { useDeckSuggestions } from '@/hooks/use-data';
 import { normalizeDeckKey } from '@/logic/decks';
-import type { RoundDraft } from '@/logic/types';
+import { matchOutcome } from '@/logic/match';
+import type { EventDay, RoundDraft } from '@/logic/types';
 import { validateRoundDraft, type RoundField } from '@/logic/validation';
-import { Collapsible, Field } from '@/ui/components/form-controls';
+import { Collapsible, Field, SegmentedControl, ToggleRow } from '@/ui/components/form-controls';
+import { KeyboardAwareScrollView } from '@/ui/components/keyboard-aware';
 import { AppButton, SectionTitle } from '@/ui/components/primitives';
 import { DeckPicker, DiceToggle, ScoreChips, Stepper } from '@/ui/components/round-inputs';
 import { fontSize, spacing, useTheme } from '@/ui/theme';
 
-export function emptyRoundDraft(roundNumber: number): RoundDraft {
+export function emptyRoundDraft(roundNumber: number, day: EventDay | null = null): RoundDraft {
   return {
     roundNumber,
+    day,
     diceWon: null,
     myWins: 0,
     oppWins: 0,
+    opponentName: null,
     opponentDeck: null,
     comment: null,
+    lostToTilt: false,
+    tiltReason: null,
   };
 }
 
@@ -30,12 +36,15 @@ export function emptyRoundDraft(roundNumber: number): RoundDraft {
  */
 export function RoundForm({
   initial,
+  showDay,
   submitLabel,
   onSubmit,
   onSubmitNext,
   onDelete,
 }: {
   initial: RoundDraft;
+  /** Propose le choix J1 / J2 (YCS). */
+  showDay: boolean;
   submitLabel: string;
   onSubmit: (draft: RoundDraft) => Promise<void>;
   onSubmitNext?: (draft: RoundDraft) => Promise<void>;
@@ -67,14 +76,14 @@ export function RoundForm({
     setSaving(true);
     try {
       await action(draft);
-      if (keepGoing) setDraft(emptyRoundDraft(draft.roundNumber + 1));
+      if (keepGoing) setDraft(emptyRoundDraft(draft.roundNumber + 1, draft.day));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <KeyboardAwareScrollView contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.text }]}>Ronde {draft.roundNumber}</Text>
         <Stepper
@@ -84,6 +93,20 @@ export function RoundForm({
       </View>
       {errors.roundNumber ? (
         <Text style={{ color: colors.danger, fontSize: fontSize.small }}>{errors.roundNumber}</Text>
+      ) : null}
+
+      {showDay ? (
+        <View style={styles.group}>
+          <SectionTitle>Journée</SectionTitle>
+          <SegmentedControl
+            options={[
+              { value: '1', label: 'J1' },
+              { value: '2', label: 'J2' },
+            ]}
+            value={String(draft.day ?? '')}
+            onChange={(day) => patch({ day: day === '2' ? 2 : 1 })}
+          />
+        </View>
       ) : null}
 
       <View style={styles.group}>
@@ -106,12 +129,42 @@ export function RoundForm({
         </Text>
       </View>
 
+      <Field
+        label="Nom de l'adversaire (facultatif)"
+        value={draft.opponentName ?? ''}
+        onChangeText={(opponentName) => patch({ opponentName })}
+        placeholder="Prénom, pseudo…"
+        autoCapitalize="words"
+        autoCorrect={false}
+      />
+
       <DeckPicker
         label="Deck adverse"
         value={draft.opponentDeck ?? ''}
         onChange={(opponentDeck) => patch({ opponentDeck })}
         suggestions={filteredDecks}
       />
+
+      {/* Le tilt n'explique qu'une défaite : le bloc n'apparaît qu'à ce moment. */}
+      {matchOutcome(draft) === 'LOSS' ? (
+        <View style={styles.group}>
+          <SectionTitle>Tilt</SectionTitle>
+          <ToggleRow
+            label="Perdu à cause du tilt"
+            value={draft.lostToTilt}
+            onValueChange={(lostToTilt) => patch({ lostToTilt })}
+          />
+          {draft.lostToTilt ? (
+            <Field
+              label="Pourquoi ?"
+              value={draft.tiltReason ?? ''}
+              onChangeText={(tiltReason) => patch({ tiltReason })}
+              placeholder="Jeu précipité, fatigue, frustration après la game 1…"
+              multiline
+            />
+          ) : null}
+        </View>
+      ) : null}
 
       <Collapsible title="Commentaire">
         <Field
@@ -141,7 +194,7 @@ export function RoundForm({
           <AppButton label="Supprimer la ronde" variant="danger" onPress={onDelete} />
         ) : null}
       </View>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

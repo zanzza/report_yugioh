@@ -1,0 +1,7 @@
+# Netlify et Cloudflare Pages. Indispensable : expo-sqlite (wa-sqlite) a besoin
+# d'une page « cross-origin isolated » pour SharedArrayBuffer.
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+/sw.js
+  Cache-Control: no-cache

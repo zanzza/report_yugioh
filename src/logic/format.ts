@@ -39,6 +39,11 @@ const MONTHS = [
   'décembre',
 ] as const;
 
+/** Accord en nombre. Partagé par le résumé et les messages de confirmation. */
+export function pluralFr(count: number, singular: string, pluralForm: string): string {
+  return count === 1 ? singular : pluralForm;
+}
+
 /** `62,5 %` — virgule décimale, une décimale, espace insécable. `—` si `null`. */
 export function formatPercentFr(value: number | null, decimals = 1): string {
   if (value === null || !Number.isFinite(value)) return DASH;
@@ -151,15 +156,35 @@ export function formatRoundOutcome(r: Round): string {
   return formatOutcomeLetter(matchOutcome(r));
 }
 
-/** `dé gagné` / `dé perdu` / `pas de lancer`. */
+/** `🎲✅` (dé gagné) / `🎲❌` (dé perdu) / `pas de lancer`. */
 export function formatDice(diceWon: boolean | null): string {
   if (diceWon === null) return 'pas de lancer';
-  return diceWon ? 'dé gagné' : 'dé perdu';
+  return diceWon ? '🎲✅' : '🎲❌';
 }
 
 /** `37e`, `1er`. */
 export function formatOrdinalFr(n: number): string {
   return n === 1 ? '1er' : `${n}e`;
+}
+
+/**
+ * Message de confirmation avant la suppression d'un event.
+ *
+ * Il annonce ce qui est réellement en jeu — le nombre de rondes — parce que la
+ * suppression est irréversible : les données sont locales et il n'y a pas de
+ * corbeille, seulement l'export JSON.
+ *
+ * Partagé par l'écran de détail et le menu de la liste, pour que les deux
+ * chemins de suppression disent exactement la même chose.
+ */
+export function formatEventDeletionWarning(name: string, roundCount: number): string {
+  const quoted = `« ${name.trim()} »`;
+
+  if (roundCount === 0) return `${quoted} sera définitivement supprimé.`;
+
+  // « sa 1 ronde » ne se dit pas : au singulier, le nombre disparaît.
+  const rounds = roundCount === 1 ? 'sa ronde' : `ses ${roundCount} rondes`;
+  return `${quoted} et ${rounds} seront définitivement supprimés.`;
 }
 
 /**

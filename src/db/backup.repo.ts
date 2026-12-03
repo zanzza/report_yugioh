@@ -61,10 +61,10 @@ export async function importAll(
       const inserted = await db.runAsync(
         `INSERT INTO events (
            name, type, date, player_count, final_result, final_standing, my_deck,
-           paid_event, paid_accommodation, paid_transport, transport_name, notes
+           deck_list_url, paid_event, paid_accommodation, paid_transport, transport_name, notes
          ) VALUES (
            $name, $type, $date, $player_count, $final_result, $final_standing, $my_deck,
-           $paid_event, $paid_accommodation, $paid_transport, $transport_name, $notes
+           $deck_list_url, $paid_event, $paid_accommodation, $paid_transport, $transport_name, $notes
          )`,
         eventToParams(draft)
       );
@@ -73,8 +73,10 @@ export async function importAll(
 
       for (const round of rounds) {
         await db.runAsync(
-          `INSERT INTO rounds (event_id, round_number, dice_won, my_wins, opp_wins, opponent_deck, comment)
-           VALUES ($event_id, $round_number, $dice_won, $my_wins, $opp_wins, $opponent_deck, $comment)`,
+          `INSERT INTO rounds (event_id, round_number, day, dice_won, my_wins, opp_wins, opponent_name,
+              opponent_deck, comment, lost_to_tilt, tilt_reason)
+           VALUES ($event_id, $round_number, $day, $dice_won, $my_wins, $opp_wins, $opponent_name,
+              $opponent_deck, $comment, $lost_to_tilt, $tilt_reason)`,
           { ...roundToParams(round), $event_id: newEventId }
         );
         summary.rounds++;

@@ -11,7 +11,7 @@ import { bumpRevision } from './revision';
 
 const SELECT_COLUMNS = `
   id, name, type, date, player_count, final_result, final_standing, my_deck,
-  paid_event, paid_accommodation, paid_transport, transport_name, notes
+  deck_list_url, paid_event, paid_accommodation, paid_transport, transport_name, notes
 `;
 
 /** Les plus récents d'abord ; `id` tranche les ex æquo pour un ordre stable. */
@@ -34,10 +34,10 @@ export async function insertEvent(db: SQLiteDatabase, draft: EventDraft): Promis
   const result = await db.runAsync(
     `INSERT INTO events (
        name, type, date, player_count, final_result, final_standing, my_deck,
-       paid_event, paid_accommodation, paid_transport, transport_name, notes
+       deck_list_url, paid_event, paid_accommodation, paid_transport, transport_name, notes
      ) VALUES (
        $name, $type, $date, $player_count, $final_result, $final_standing, $my_deck,
-       $paid_event, $paid_accommodation, $paid_transport, $transport_name, $notes
+       $deck_list_url, $paid_event, $paid_accommodation, $paid_transport, $transport_name, $notes
      )`,
     eventToParams(draft)
   );
@@ -55,7 +55,7 @@ export async function updateEvent(
     `UPDATE events SET
        name = $name, type = $type, date = $date, player_count = $player_count,
        final_result = $final_result, final_standing = $final_standing, my_deck = $my_deck,
-       paid_event = $paid_event, paid_accommodation = $paid_accommodation,
+       deck_list_url = $deck_list_url, paid_event = $paid_event, paid_accommodation = $paid_accommodation,
        paid_transport = $paid_transport, transport_name = $transport_name, notes = $notes,
        updated_at = datetime('now')
      WHERE id = $id`,

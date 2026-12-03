@@ -1,6 +1,6 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { createElement, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { formatDateFr } from '@/logic/format';
 import { isValidIsoDate } from '@/logic/validation';
@@ -64,13 +64,34 @@ export function DateField({
             },
           ]}
         />
-        <Pressable
-          accessibilityLabel="Choisir la date dans un calendrier"
-          accessibilityRole="button"
-          onPress={() => setPicking(true)}
-          style={[styles.pickerButton, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={styles.pickerIcon}>📅</Text>
-        </Pressable>
+        {Platform.OS === 'web' ? (
+          // `@react-native-community/datetimepicker` n'existe pas sur le web : le
+          // navigateur fournit son propre sélecteur via <input type="date">.
+          createElement('input', {
+            type: 'date',
+            'aria-label': 'Choisir la date dans un calendrier',
+            value: isValidIsoDate(value) ? value : '',
+            onChange: (event: { target: { value: string } }) => {
+              if (event.target.value) onChange(event.target.value);
+            },
+            style: {
+              width: TOUCH_TARGET,
+              minHeight: TOUCH_TARGET,
+              borderRadius: radius.md,
+              border: `1px solid ${colors.border}`,
+              backgroundColor: colors.surface,
+              colorScheme: 'light dark',
+            },
+          })
+        ) : (
+          <Pressable
+            accessibilityLabel="Choisir la date dans un calendrier"
+            accessibilityRole="button"
+            onPress={() => setPicking(true)}
+            style={[styles.pickerButton, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={styles.pickerIcon}>📅</Text>
+          </Pressable>
+        )}
       </View>
 
       {isValidIsoDate(value) ? (

@@ -1,14 +1,20 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { setPaymentFlag, type PaymentField } from '@/db/events.repo';
+import {
+  deleteEvent,
+  duplicateEvent,
+  setPaymentFlag,
+  type PaymentField,
+} from '@/db/events.repo';
 import { deleteRound } from '@/db/rounds.repo';
 import { useEventWithRounds } from '@/hooks/use-data';
 import {
   DASH,
   formatDateFr,
+  formatEventDeletionWarning,
   formatFinalResult,
   formatGames,
   formatPercentFr,
@@ -16,11 +22,14 @@ import {
 } from '@/logic/format';
 import { computeEventStats } from '@/logic/stats';
 import { generateEventSummary } from '@/logic/summary';
+import { alert } from '@/ui/alert';
+import { goBack } from '@/ui/navigation';
+import { shareText } from '@/ui/share-text';
 import { RoundListItem } from '@/ui/components/list-items';
 import { ToggleRow } from '@/ui/components/form-controls';
 import { AppButton, Card, EmptyState, InfoRow, SectionTitle } from '@/ui/components/primitives';
 import { StatPair, TypeBadge } from '@/ui/components/stats-views';
-import { fontSize, radius, spacing, TOUCH_TARGET_LARGE, useTheme } from '@/ui/theme';
+import { fontSize, radius, spacing, TOUCH_TARGET, TOUCH_TARGET_LARGE, useTheme } from '@/ui/theme';
 
 export default function EventDetailScreen() {
   const db = useSQLiteContext();
@@ -31,11 +40,16 @@ export default function EventDetailScreen() {
 
   const { data, loading } = useEventWithRounds(Number.isFinite(eventId) ? eventId : null);
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const stats = useMemo(() => (data ? computeEventStats(data) : null), [data]);
   const summary = useMemo(() => (data ? generateEventSummary(data) : ''), [data]);
 
   if (loading) return null;
+  // `deleteEvent` déclenche `bumpRevision()`, donc un rechargement immédiat de
+  // cet écran encore monté : sans ce garde-fou, « Event introuvable » clignoterait
+  // le temps de revenir à la liste.
+  if (deleting) return null;
   if (!data || !stats) return <EmptyState title="Event introuvable" />;
 
   const { event, rounds } = data;
@@ -46,8 +60,38 @@ export default function EventDetailScreen() {
     void setPaymentFlag(db, event.id, field, value);
   };
 
+  const duplicate = async () => {
+    const copyId = await duplicateEvent(db, event.id);
+    if (copyId !== null) router.replace(`/events/${copyId}`);
+  };
+
+  const openDeckList = async () => {
+    const url = event.deckListUrl;
+    if (url === null) return;
+    try {
+      await Linking.openURL(url);
+    } catch {
+      alert('Lien impossible à ouvrir', url);
+    }
+  };
+
+  const confirmDeleteEvent = () => {
+    alert('Supprimer cet event ?', formatEventDeletionWarning(event.name, rounds.length), [
+      { text: 'Annuler', style: 'cancel' },
+      {
+        text: 'Supprimer',
+        style: 'destructive',
+        onPress: async () => {
+          setDeleting(true);
+          await deleteEvent(db, event.id);
+          goBack(router, '/');
+        },
+      },
+    ]);
+  };
+
   const confirmDeleteRound = (roundId: number, roundNumber: number) => {
-    Alert.alert(`Supprimer la ronde ${roundNumber} ?`, 'Les rondes suivantes seront renumérotées.', [
+    alert(`Supprimer la ronde ${roundNumber} ?`, 'Les rondes suivantes seront renumérotées.', [
       { text: 'Annuler', style: 'cancel' },
       { text: 'Supprimer', style: 'destructive', onPress: () => void deleteRound(db, roundId) },
     ]);
@@ -72,11 +116,26 @@ export default function EventDetailScreen() {
           value={formatFinalResult(event.finalResult, event.finalStanding, event.playerCount) ?? DASH}
         />
 
+        {event.deckListUrl !== null ? (
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="Ouvrir la liste jouée"
+            onPress={() => void openDeckList()}
+            style={styles.linkRow}>
+            <Text style={[styles.linkLabel, { color: colors.textMuted }]}>Liste jouée</Text>
+            <Text style={[styles.linkValue, { color: colors.primary }]} numberOfLines={1}>
+              Ouvrir ↗
+            </Text>
+          </Pressable>
+        ) : null}
+
         <AppButton
           label="Modifier l'event"
           variant="secondary"
           onPress={() => router.push(`/events/${event.id}/edit`)}
         />
+        <AppButton label="Dupliquer l'event" variant="secondary" onPress={() => void duplicate()} />
+        <AppButton label="Supprimer l'event" variant="danger" onPress={confirmDeleteEvent} />
       </Card>
 
       {/* Frais */}
@@ -129,6 +188,16 @@ export default function EventDetailScreen() {
             : ''}
         </Text>
 
+        {stats.tilt.lossesToTilt > 0 ? (
+          <Text style={[styles.rateLine, { color: colors.textMuted }]}>
+            Tilt : {stats.tilt.lossesToTilt} {stats.tilt.lossesToTilt > 1 ? 'défaites' : 'défaite'} sur{' '}
+            {stats.tilt.losses}
+            {stats.tilt.reasons.length > 0
+              ? ` · ${stats.tilt.reasons.map((x) => x.label).join(', ')}`
+              : ''}
+          </Text>
+        ) : null}
+
         {rounds.length === 0 ? (
           <EmptyState title="Aucune ronde" message="Ajoute la ronde 1 dès la fin de ton premier match." />
         ) : (
@@ -137,6 +206,7 @@ export default function EventDetailScreen() {
               <RoundListItem
                 key={round.id}
                 round={round}
+                showDay={event.type === 'YCS'}
                 onPress={() => router.push(`/events/${event.id}/rounds/${round.id}`)}
                 onLongPress={() => confirmDeleteRound(round.id, round.roundNumber)}
               />
@@ -177,7 +247,7 @@ export default function EventDetailScreen() {
                 label="Partager"
                 variant="secondary"
                 style={styles.flex}
-                onPress={() => void Share.share({ message: summary })}
+                onPress={() => void shareText(summary)}
               />
               <AppButton
                 label="Plein écran"
@@ -223,6 +293,21 @@ const styles = StyleSheet.create({
   },
   rateLine: {
     fontSize: fontSize.small,
+  },
+  linkRow: {
+    minHeight: TOUCH_TARGET,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  linkLabel: {
+    fontSize: fontSize.body,
+  },
+  linkValue: {
+    fontSize: fontSize.body,
+    fontWeight: '600',
+    flexShrink: 1,
   },
   addRound: {
     minHeight: TOUCH_TARGET_LARGE,

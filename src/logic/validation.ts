@@ -25,6 +25,21 @@ export function isValidIsoDate(value: string): boolean {
   return d <= daysInMonth;
 }
 
+/**
+ * Normalise un lien saisi : sans schéma, `https://` est ajouté. `null` si vide.
+ * Seuls `http` et `https` sont acceptés — la valeur finit dans
+ * `Linking.openURL`, et un `intent:` ou `file:` n'a rien à y faire.
+ */
+export function normalizeDeckListUrl(value: string | null | undefined): string | null {
+  const trimmed = value?.trim() ?? '';
+  if (trimmed === '') return null;
+  return /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
+export function isValidDeckListUrl(value: string): boolean {
+  return /^https?:\/\/[^\s/$.?#][^\s]*$/i.test(value);
+}
+
 export function validateEventDraft(draft: EventDraft): ValidationResult<EventField> {
   const errors: Partial<Record<EventField, string>> = {};
 
@@ -52,6 +67,10 @@ export function validateEventDraft(draft: EventDraft): ValidationResult<EventFie
     } else if (draft.playerCount !== null && draft.finalStanding > draft.playerCount) {
       errors.finalStanding = 'Le classement dépasse le nombre de joueurs.';
     }
+  }
+
+  if (draft.deckListUrl !== null && !isValidDeckListUrl(draft.deckListUrl)) {
+    errors.deckListUrl = 'Lien invalide (http:// ou https:// attendu).';
   }
 
   return { ok: Object.keys(errors).length === 0, errors };

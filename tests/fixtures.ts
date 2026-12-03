@@ -16,6 +16,7 @@ export function makeEvent(overrides: Partial<TournamentEvent> = {}): TournamentE
     finalResult: null,
     finalStanding: null,
     myDeck: null,
+    deckListUrl: null,
     paidEvent: false,
     paidAccommodation: false,
     paidTransport: false,
@@ -30,11 +31,15 @@ export function makeRound(overrides: Partial<Round> = {}): Round {
     id: nextId++,
     eventId: 1,
     roundNumber: 1,
+    day: null,
     diceWon: true,
     myWins: 2,
     oppWins: 0,
+    opponentName: null,
     opponentDeck: null,
     comment: null,
+    lostToTilt: false,
+    tiltReason: null,
     ...overrides,
   };
 }
@@ -47,17 +52,21 @@ export function r(
   oppWins: number,
   opponentDeck: string | null = null,
   comment: string | null = null,
-  eventId = 1
+  eventId = 1,
+  tilt: { lostToTilt: boolean; tiltReason: string | null } = { lostToTilt: false, tiltReason: null }
 ): Round {
   return {
     id: 1000 + roundNumber + eventId * 100,
     eventId,
     roundNumber,
+    day: null,
     diceWon,
     myWins,
     oppWins,
+    opponentName: null,
     opponentDeck,
     comment,
+    ...tilt,
   };
 }
 
@@ -78,6 +87,7 @@ export const ycsLyon: EventWithRounds = {
     finalResult: 'Top 64',
     finalStanding: 37,
     myDeck: 'Snake-Eye Fiendsmith',
+    deckListUrl: null,
     paidEvent: true,
     paidAccommodation: true,
     paidTransport: true,
@@ -107,6 +117,7 @@ export const localeJanvier: EventWithRounds = {
     finalResult: 'Finaliste',
     finalStanding: 2,
     myDeck: 'Ryzeal',
+    deckListUrl: null,
     paidEvent: true,
     paidAccommodation: false,
     paidTransport: false,

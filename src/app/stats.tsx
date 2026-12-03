@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useAllData } from '@/hooks/use-data';
 import { EVENT_TYPES, eventTypeLabel } from '@/logic/constants';
-import { DASH, formatGames, formatPointsFr, formatRecord } from '@/logic/format';
+import { DASH, formatGames, formatPercentFr, formatPointsFr, formatRecord } from '@/logic/format';
 import {
   computeGlobalStats,
   sortGroupsByRate,
@@ -25,6 +25,13 @@ const PERIODS = [
 ] as const;
 
 type Period = (typeof PERIODS)[number]['value'];
+
+const LOCALS_SCOPES = [
+  { value: 'with', label: 'Avec locales' },
+  { value: 'without', label: 'Sans locales' },
+] as const;
+
+type LocalsScope = (typeof LOCALS_SCOPES)[number]['value'];
 
 const TABS = [
   { value: 'myDecks', label: 'Mes decks' },
@@ -53,16 +60,18 @@ export default function StatsScreen() {
 
   const [period, setPeriod] = useState<Period>('all');
   const [types, setTypes] = useState<EventType[]>([]);
+  const [localsScope, setLocalsScope] = useState<LocalsScope>('with');
   const [tab, setTab] = useState<Tab>('matchups');
   const [byVolume, setByVolume] = useState(true);
 
   const stats = useMemo(() => {
     const filter: StatsFilter = {
       eventTypes: types,
+      excludeEventTypes: localsScope === 'without' ? ['LOCALS'] : undefined,
       from: periodStart(period, todayIso()),
     };
     return computeGlobalStats(data ?? [], { filter });
-  }, [data, period, types]);
+  }, [data, period, types, localsScope]);
 
   const groups: GroupStat[] = useMemo(() => {
     const source =
@@ -84,6 +93,9 @@ export default function StatsScreen() {
       <Card>
         <SectionTitle>Période</SectionTitle>
         <SegmentedControl options={PERIODS} value={period} onChange={setPeriod} />
+
+        <SectionTitle>Locales</SectionTitle>
+        <SegmentedControl options={LOCALS_SCOPES} value={localsScope} onChange={setLocalsScope} />
 
         <SectionTitle>Types d'event</SectionTitle>
         <ChipGroup
@@ -150,6 +162,16 @@ export default function StatsScreen() {
               {stats.eventsWithRounds > 1 ? 's' : ''} · {stats.roundsCounted} matchs · une nulle
               compte comme une défaite
             </Text>
+
+            {stats.tilt.lossesToTilt > 0 ? (
+              <Text style={[styles.hint, { color: colors.textFaint }]}>
+                Tilt : {stats.tilt.lossesToTilt} défaite{stats.tilt.lossesToTilt > 1 ? 's' : ''} sur{' '}
+                {stats.tilt.losses} ({formatPercentFr(stats.tilt.share.value)})
+                {stats.tilt.reasons.length > 0
+                  ? ` — ${stats.tilt.reasons.map((x) => `${x.label} ×${x.count}`).join(', ')}`
+                  : ''}
+              </Text>
+            ) : null}
 
             {stats.bestStanding ? (
               <Text style={[styles.hint, { color: colors.textFaint }]}>

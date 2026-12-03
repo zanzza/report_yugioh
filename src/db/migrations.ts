@@ -54,6 +54,33 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    // Lien vers la liste jouée (events) et défaite due au tilt (rondes).
+    // `ADD COLUMN ... NOT NULL` exige un DEFAULT : les rondes existantes
+    // deviennent « pas de tilt ».
+    to: 2,
+    up: `
+      ALTER TABLE events ADD COLUMN deck_list_url TEXT;
+
+      ALTER TABLE rounds ADD COLUMN lost_to_tilt INTEGER NOT NULL DEFAULT 0
+        CHECK (lost_to_tilt IN (0, 1));
+      ALTER TABLE rounds ADD COLUMN tilt_reason TEXT;
+    `,
+  },
+  {
+    // Nom du joueur affronté, facultatif.
+    to: 3,
+    up: `
+      ALTER TABLE rounds ADD COLUMN opponent_name TEXT;
+    `,
+  },
+  {
+    // Journée (J1 / J2) des rondes de YCS.
+    to: 4,
+    up: `
+      ALTER TABLE rounds ADD COLUMN day INTEGER CHECK (day IS NULL OR day IN (1, 2));
+    `,
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].to;

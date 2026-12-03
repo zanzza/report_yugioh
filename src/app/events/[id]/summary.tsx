@@ -1,11 +1,12 @@
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useEventWithRounds } from '@/hooks/use-data';
-import { generateEventSummary } from '@/logic/summary';
+import { generateEventSummary, splitSummary } from '@/logic/summary';
 import { SegmentedControl } from '@/ui/components/form-controls';
+import { shareText } from '@/ui/share-text';
 import { AppButton, EmptyState } from '@/ui/components/primitives';
 import { fontSize, radius, spacing, useTheme } from '@/ui/theme';
 
@@ -23,20 +24,24 @@ export default function SummaryScreen() {
 
   const { data, loading } = useEventWithRounds(Number.isFinite(eventId) ? eventId : null);
   const [mode, setMode] = useState<Mode>('full');
-  const [copied, setCopied] = useState(false);
+  /** Index de la dernière partie copiée, pour l'indiquer sur son bouton. */
+  const [copiedPart, setCopiedPart] = useState<number | null>(null);
 
-  const summary = useMemo(
-    () => (data ? generateEventSummary(data, { compact: mode === 'compact' }) : ''),
+  // Un résumé trop long pour un seul message est découpé en plusieurs parties.
+  const parts = useMemo(
+    () => (data ? splitSummary(generateEventSummary(data, { compact: mode === 'compact' })) : []),
     [data, mode]
   );
 
   if (loading) return null;
   if (!data) return <EmptyState title="Event introuvable" />;
 
-  const copy = async () => {
-    await Clipboard.setStringAsync(summary);
-    setCopied(true);
+  const copy = async (index: number) => {
+    await Clipboard.setStringAsync(parts[index]);
+    setCopiedPart(index);
   };
+
+  const multiple = parts.length > 1;
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
@@ -45,30 +50,47 @@ export default function SummaryScreen() {
         value={mode}
         onChange={(next) => {
           setMode(next);
-          setCopied(false);
+          setCopiedPart(null);
         }}
       />
 
-      <View
-        style={[styles.paper, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Text selectable style={[styles.text, { color: colors.text }]}>
-          {summary}
+      {multiple ? (
+        <Text style={[styles.hint, { color: colors.textMuted }]}>
+          Résumé trop long pour un seul message : il est découpé en {parts.length} parties à envoyer
+          l’une après l’autre.
         </Text>
-      </View>
+      ) : null}
 
-      <View style={styles.actions}>
-        <AppButton
-          label={copied ? 'Copié ✓' : 'Copier'}
-          style={styles.flex}
-          onPress={() => void copy()}
-        />
-        <AppButton
-          label="Partager"
-          variant="secondary"
-          style={styles.flex}
-          onPress={() => void Share.share({ message: summary })}
-        />
-      </View>
+      {parts.map((part, index) => (
+        <View key={index} style={styles.part}>
+          {multiple ? (
+            <Text style={[styles.partTitle, { color: colors.textMuted }]}>
+              Partie {index + 1}/{parts.length} · {part.length} caractères
+            </Text>
+          ) : null}
+
+          <View
+            style={[styles.paper, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text selectable style={[styles.text, { color: colors.text }]}>
+              {part}
+            </Text>
+          </View>
+
+          <View style={styles.actions}>
+            <AppButton
+              label={copiedPart === index ? 'Copié ✓' : 'Copier'}
+              style={styles.flex}
+              onPress={() => void copy(index)}
+            />
+            <AppButton
+              label="Partager"
+              variant="secondary"
+              style={styles.flex}
+              onPress={() => void shareText(part)}
+            />
+          </View>
+        </View>
+      ))}
     </ScrollView>
   );
 }
@@ -81,6 +103,16 @@ const styles = StyleSheet.create({
   },
   flex: {
     flex: 1,
+  },
+  part: {
+    gap: spacing.sm,
+  },
+  partTitle: {
+    fontSize: fontSize.small,
+    fontWeight: '600',
+  },
+  hint: {
+    fontSize: fontSize.small,
   },
   paper: {
     borderRadius: radius.lg,

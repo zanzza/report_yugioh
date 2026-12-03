@@ -20,13 +20,14 @@ export function isCounted(r: Pick<Round, 'myWins' | 'oppWins'>): boolean {
 
 /**
  * Un bye n'a pas de colonne dédiée : c'est une victoire sans lancer de dé et
- * sans adversaire. Compté au bilan, exclu des stats de dé et des matchups.
+ * sans adversaire (ni nom, ni deck). Compté au bilan, exclu des stats de dé et des matchups.
  */
 export function isBye(r: Round): boolean {
   return (
     r.diceWon === null &&
     matchOutcome(r) === 'WIN' &&
-    (r.opponentDeck === null || r.opponentDeck.trim() === '')
+    !r.opponentName?.trim() &&
+    !r.opponentDeck?.trim()
   );
 }
 

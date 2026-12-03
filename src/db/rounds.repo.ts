@@ -5,7 +5,8 @@ import { roundToParams, rowToRound, type RoundRow } from './mappers';
 import { bumpRevision } from './revision';
 
 const SELECT_COLUMNS = `
-  id, event_id, round_number, dice_won, my_wins, opp_wins, opponent_deck, comment
+  id, event_id, round_number, day, dice_won, my_wins, opp_wins, opponent_name, opponent_deck,
+  comment, lost_to_tilt, tilt_reason
 `;
 
 export async function listRounds(db: SQLiteDatabase, eventId: number): Promise<Round[]> {
@@ -51,8 +52,10 @@ export async function insertRound(
   draft: RoundDraft
 ): Promise<number> {
   const result = await db.runAsync(
-    `INSERT INTO rounds (event_id, round_number, dice_won, my_wins, opp_wins, opponent_deck, comment)
-     VALUES ($event_id, $round_number, $dice_won, $my_wins, $opp_wins, $opponent_deck, $comment)`,
+    `INSERT INTO rounds (event_id, round_number, day, dice_won, my_wins, opp_wins, opponent_name,
+        opponent_deck, comment, lost_to_tilt, tilt_reason)
+     VALUES ($event_id, $round_number, $day, $dice_won, $my_wins, $opp_wins, $opponent_name,
+        $opponent_deck, $comment, $lost_to_tilt, $tilt_reason)`,
     { ...roundToParams(draft), $event_id: eventId }
   );
 
@@ -67,9 +70,10 @@ export async function updateRound(
 ): Promise<void> {
   await db.runAsync(
     `UPDATE rounds SET
-       round_number = $round_number, dice_won = $dice_won,
+       round_number = $round_number, day = $day, dice_won = $dice_won,
        my_wins = $my_wins, opp_wins = $opp_wins,
-       opponent_deck = $opponent_deck, comment = $comment
+       opponent_name = $opponent_name, opponent_deck = $opponent_deck, comment = $comment,
+       lost_to_tilt = $lost_to_tilt, tilt_reason = $tilt_reason
      WHERE id = $id`,
     { ...roundToParams(draft), $id: id }
   );

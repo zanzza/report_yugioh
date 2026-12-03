@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useDeckSuggestions } from '@/hooks/use-data';
 import { EVENT_TYPES, eventTypeLabel } from '@/logic/constants';
 import type { EventDraft, EventType } from '@/logic/types';
-import { validateEventDraft, type EventField } from '@/logic/validation';
+import { normalizeDeckListUrl, validateEventDraft, type EventField } from '@/logic/validation';
 import { DateField, todayIso } from '@/ui/components/date-field';
 import { ChipGroup, Collapsible, Field, ToggleRow } from '@/ui/components/form-controls';
+import { KeyboardAwareScrollView } from '@/ui/components/keyboard-aware';
 import { AppButton, SectionTitle } from '@/ui/components/primitives';
 import { DeckPicker } from '@/ui/components/round-inputs';
 import { HeaderButton } from '@/ui/header-actions';
@@ -24,6 +25,7 @@ export function emptyEventDraft(): EventDraft {
     finalResult: null,
     finalStanding: null,
     myDeck: null,
+    deckListUrl: null,
     paidEvent: false,
     paidAccommodation: false,
     paidTransport: false,
@@ -78,6 +80,7 @@ export function EventForm({
       ...draft,
       playerCount: toIntOrNull(playerCountText),
       finalStanding: toIntOrNull(standingText),
+      deckListUrl: normalizeDeckListUrl(draft.deckListUrl),
     };
 
     const result = validateEventDraft(candidate);
@@ -93,12 +96,10 @@ export function EventForm({
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={styles.flex}>
+    <>
       <HeaderButton label={saving ? '…' : 'Enregistrer'} onPress={() => void submit()} disabled={saving} />
 
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView contentContainerStyle={styles.content}>
         <Field
           label="Nom de l'event"
           value={draft.name}
@@ -130,6 +131,17 @@ export function EventForm({
           onChange={(myDeck) => patch({ myDeck })}
           suggestions={myDecks}
           placeholder="Snake-Eye Fiendsmith"
+        />
+
+        <Field
+          label="Lien de la liste jouée"
+          value={draft.deckListUrl ?? ''}
+          onChangeText={(deckListUrl) => patch({ deckListUrl })}
+          placeholder="https://ygoprodeck.com/deck/…"
+          keyboardType="url"
+          autoCapitalize="none"
+          autoCorrect={false}
+          error={errors.deckListUrl}
         />
 
         <Collapsible title="Détails et frais">
@@ -198,15 +210,12 @@ export function EventForm({
           onPress={() => void submit()}
           disabled={saving}
         />
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </KeyboardAwareScrollView>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
   content: {
     padding: spacing.lg,
     paddingBottom: spacing.xxl * 2,

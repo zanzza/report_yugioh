@@ -11,23 +11,38 @@ export type EventType = 'YCS' | 'WCQ' | 'OTS' | 'REGIONAL' | 'LOCALS' | 'OTHER';
 /** Résultat d'un match, toujours **dérivé** du score, jamais stocké. */
 export type MatchOutcome = 'WIN' | 'LOSS' | 'DRAW' | 'UNPLAYED';
 
+/** Journée d'un YCS : J1 ou J2. */
+export type EventDay = 1 | 2;
+
 /**
- * Une ronde. Strictement quatre informations saisies : le lancer de dé, le
- * score, le deck adverse et un commentaire.
+ * Une ronde. Sept informations saisies : le lancer de dé, le score, le nom de
+ * l'adversaire, son deck, un commentaire, et — pour une défaite — si elle vient du tilt et
+ * pourquoi.
  */
 export interface Round {
   id: number;
   eventId: number;
   /** 1..n, unique par event. Ordre d'affichage et de calcul des séries. */
   roundNumber: number;
+  /** Journée, proposée sur les YCS seulement. `null` = non précisée. */
+  day: EventDay | null;
   /** `null` = pas de lancer de dé (bye, ou non renseigné). */
   diceWon: boolean | null;
   /** Manches gagnées par moi. Le score « 2-1 » vit ici, jamais en texte. */
   myWins: number;
   /** Manches gagnées par l'adversaire. */
   oppWins: number;
+  /** Nom du joueur affronté. Facultatif. */
+  opponentName: string | null;
   opponentDeck: string | null;
   comment: string | null;
+  /**
+   * Défaite attribuée au tilt. Seule une **défaite** peut en porter : le
+   * mapper force `false` pour tout autre résultat.
+   */
+  lostToTilt: boolean;
+  /** Le « pourquoi » du tilt. `null` si pas de tilt ou pas d'explication. */
+  tiltReason: string | null;
 }
 
 export interface TournamentEvent {
@@ -43,6 +58,8 @@ export interface TournamentEvent {
   finalStanding: number | null;
   /** Le deck que je jouais sur cet event. */
   myDeck: string | null;
+  /** Lien vers la liste jouée (decklist en ligne). `http(s)://` uniquement. */
+  deckListUrl: string | null;
   paidEvent: boolean;
   paidAccommodation: boolean;
   paidTransport: boolean;
@@ -89,6 +106,7 @@ export interface EventDraft {
   finalResult: string | null;
   finalStanding: number | null;
   myDeck: string | null;
+  deckListUrl: string | null;
   paidEvent: boolean;
   paidAccommodation: boolean;
   paidTransport: boolean;
@@ -99,9 +117,13 @@ export interface EventDraft {
 /** Saisie de formulaire de ronde, avant validation et insertion. */
 export interface RoundDraft {
   roundNumber: number;
+  day: EventDay | null;
   diceWon: boolean | null;
   myWins: number;
   oppWins: number;
+  opponentName: string | null;
   opponentDeck: string | null;
   comment: string | null;
+  lostToTilt: boolean;
+  tiltReason: string | null;
 }

@@ -196,3 +196,31 @@ describe('parseBackup — tolérances', () => {
     expect(parsed.backup.data[0].rounds).toEqual([]);
   });
 });
+
+describe('sauvegarde antérieure au tilt (schéma 1)', () => {
+  it('reste lisible : les champs absents prennent leur valeur neutre', () => {
+    const legacy = {
+      app: 'report_yugioh',
+      schemaVersion: 1,
+      exportedAt: '2026-01-01T00:00:00.000Z',
+      events: [{ id: 1, name: 'Vieux', type: 'LOCALS', date: '2025-05-01' }],
+      rounds: [{ id: 1, eventId: 1, roundNumber: 1, myWins: 0, oppWins: 2 }],
+    };
+
+    const parsed = parseBackup(legacy);
+    if (!parsed.ok) throw new Error(parsed.error);
+
+    expect(parsed.backup.data[0].event.deckListUrl).toBeNull();
+    expect(parsed.backup.data[0].rounds[0]).toMatchObject({ lostToTilt: false, tiltReason: null });
+  });
+
+  it('refuse un lien de liste qui n’est pas http(s)', () => {
+    const file = {
+      schemaVersion: 2,
+      events: [{ id: 1, name: 'E', type: 'LOCALS', date: '2025-05-01', deckListUrl: 'javascript:alert(1)' }],
+      rounds: [],
+    };
+
+    expect(parseBackup(file).ok).toBe(false);
+  });
+});

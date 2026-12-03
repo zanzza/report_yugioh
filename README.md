@@ -31,7 +31,47 @@ intégré à Node, via l'adaptateur `tests/sqlite-adapter.ts`. C'est possible pa
 `src/db/**` n'importe d'expo-sqlite que des **types** — donc le schéma est validé
 sans téléphone.
 
-## Produire l'APK
+## PWA (web, installable sur iPhone et Android)
+
+```powershell
+npm run build:web    # export web + service worker (précache) → dist/
+npm run serve:web    # sert dist/ avec les bons en-têtes → http://localhost:8080
+```
+
+L'app web est une SPA (`web.output: "single"`) : SQLite tourne en WebAssembly dans le
+navigateur (`expo-sqlite` web, **alpha**) et persiste dans le stockage du navigateur.
+
+**Exigence d'hébergement non négociable** : la page doit être servie avec
+`Cross-Origin-Opener-Policy: same-origin` et `Cross-Origin-Embedder-Policy: require-corp`
+(sinon `SharedArrayBuffer` est absent et la base ne s'ouvre pas). Les fichiers
+`public/_headers` (Netlify, Cloudflare Pages) et `vercel.json` les posent ; **GitHub
+Pages ne peut pas** — à éviter. `require-corp` et non `credentialless` : Safari ne
+supporte pas ce dernier.
+
+Installation sur iPhone : ouvrir l'URL dans **Safari** → Partager → *Sur l'écran d'accueil*.
+
+Limites à connaître :
+- Les données vivent **dans ce navigateur**, séparées de celles de l'app Android/Expo Go.
+  Passer de l'une à l'autre = export / import JSON (Réglages).
+- iOS peut purger le stockage d'une PWA restée inutilisée plusieurs semaines : exporter
+  après chaque tournoi.
+- Le service worker n'a pas pu être testé dans le navigateur intégré à Claude (il refuse
+  l'enregistrement) : à vérifier sur un vrai navigateur (DevTools → Application).
+
+## Produire l'APK en local (sans compte Expo)
+
+```powershell
+npm run build:apk              # arm64 uniquement (tous les téléphones récents) → rapide
+npm run build:apk -- -AllAbis  # toutes les architectures
+```
+
+Résultat : `dist-apk/report_yugioh.apk`, à copier sur le téléphone et installer. Prérequis :
+Android Studio (SDK) et un JDK ; le script détecte le SDK même si `ANDROID_HOME` est
+faux, génère le dossier `android/` au besoin et alloue assez de mémoire à Gradle.
+Le premier build télécharge Gradle et le NDK (~7 min), les suivants prennent ~1 min.
+L'APK est signé avec la clé de debug : suffisant pour un usage personnel, pas pour le Play Store.
+
+## Produire l'APK avec EAS (cloud)
 
 Expo Go a besoin du serveur Metro (donc du PC) pour charger le bundle : **il faut
 avoir buildé l'APK avant un vrai tournoi**, sinon l'app est inutilisable sur place.

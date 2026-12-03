@@ -6,6 +6,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { DB_NAME, DB_OPTIONS } from '@/db/client';
 import { migrate } from '@/db/migrations';
+import { AlertHost } from '@/ui/alert';
 import { useIsDark, useTheme } from '@/ui/theme';
 
 function Loading() {
@@ -49,6 +50,7 @@ export default function RootLayout() {
             <Stack.Screen name="stats" options={{ title: 'Statistiques' }} />
             <Stack.Screen name="settings" options={{ title: 'Réglages' }} />
           </Stack>
+          <AlertHost />
         </SQLiteProvider>
       </Suspense>
     </ThemeProvider>
